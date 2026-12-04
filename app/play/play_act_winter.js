@@ -4,72 +4,24 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
-import { paintHillCard, createSpringRunner } from './play_world_helpers.js?v=46';
+import { paintHillCard, createSpringRunner } from './play_world_helpers.js';
+import { WINTER_STAGE_SPEC, makeStarPts, makeTreeGlowCanvas, makeTreetopStar } from '../seasons/stage_primitives.js';
 
-const TREE_X = -3.45, TREE_Z = -0.35, TREE_H = 6.95;
-const STAR_LOCAL_Y = +(TREE_H * 0.9132).toFixed(3);
-const HERO_X = 1.85, HERO_Z = 0.95, HERO_H = 5.15;
+const { treeX: TREE_X, treeZ: TREE_Z, treeH: TREE_H, starLocalY: STAR_LOCAL_Y, heroX: HERO_X, heroZ: HERO_Z, heroH: HERO_H } = WINTER_STAGE_SPEC;
 
 // Gentle 12-note F#-Major music-box phrase indexing the 8 sky stars (0..7)
 const AUTO_MELODY = [0, 2, 4, 5, 4, 2, 3, 5, 6, 7, 5, 4];
 
-function makeStarPts(rOut, rIn = rOut * 0.45) {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 === 0 ? rOut : rIn;
-    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-  }
-  return pts;
-}
-
-function makeTreeGlowCanvas(img) {
-  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
-  const id = g.getImageData(0, 0, w, h), d = id.data, yCut = Math.floor(h * 0.16);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4, r = d[i], gr = d[i + 1], b = d[i + 2], a = d[i + 3];
-      const v = (y > yCut && a > 128 && r > 215 && gr > 175 && b < 158) ? 255 : 0;
-      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
-    }
-  }
-  g.putImageData(id, 0, 0);
-  return c;
-}
-
-function makeTreetopStar(H) {
-  const { THREE } = H, g = new THREE.Group();
-  const hc = document.createElement('canvas'); hc.width = hc.height = 128;
-  const hg = hc.getContext('2d'), gr = hg.createRadialGradient(64, 64, 2, 64, 64, 60);
-  gr.addColorStop(0, 'rgba(255,246,190,0.96)'); gr.addColorStop(0.4, 'rgba(255,212,92,0.54)');
-  gr.addColorStop(0.75, 'rgba(255,186,60,0.14)'); gr.addColorStop(1, 'rgba(255,180,50,0)');
-  hg.fillStyle = gr; hg.fillRect(0, 0, 128, 128);
-  const haloMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.25 });
-  const halo = new THREE.Sprite(haloMat); halo.scale.set(2.0, 2.0, 1); halo.position.z = -0.02;
-  const starCard = makeCard(makeStarPts(0.62, 0.28), {
-    paper: H.paper, seed: 432, thickness: 0.06, edgeWidth: 0.05, edgeColor: '#f7f0e0', ink: '#3d2817',
-    back: 'mirror', folds: [], glowColor: '#ffe27a', glow: 0.35,
-    paint: (P) => { P.gradient('#ffe985', '#d49422', 0.35); P.felt(0.26); P.glow((gc) => { gc.beginPath(); gc.arc(0, 0, 0.56, 0, Math.PI * 2); gc.fill(); }); },
-  });
-  g.add(halo, starCard);
-  return {
-    group: g, starCard,
-    setState: (glowV, haloOp, haloSc) => { starCard.userData.setGlow?.(glowV); haloMat.opacity = haloOp; halo.scale.set(haloSc, haloSc, 1); },
-  };
-}
-
 export async function buildPlayWinter(H, core, { onBurst, audio, haptics, winterLamps } = {}) {
-  const V = '?v=45';
   const [wArrive, wLight, wWonder, wFinale, imgTree, imgGear, imgCurtL, imgCurtR] = await Promise.all([
-    core.loadImage(`./assets/poses/winter_1_arrive.webp${V}`),
-    core.loadImage(`./assets/poses/winter_2_light_tree.webp${V}`),
-    core.loadImage(`./assets/poses/winter_3_wonder.webp${V}`),
-    core.loadImage(`./assets/poses/winter_4_finale.webp${V}`),
-    core.loadImage(`./assets/props/winter_christmas_tree.webp${V}`),
-    core.loadImage(`./assets/props/winter_gold_gear.webp${V}`),
-    core.loadImage(`./assets/props/winter_curtain_left.webp${V}`),
-    core.loadImage(`./assets/props/winter_curtain_right.webp${V}`),
+    core.loadImage('./assets/poses/winter_1_arrive.webp'),
+    core.loadImage('./assets/poses/winter_2_light_tree.webp'),
+    core.loadImage('./assets/poses/winter_3_wonder.webp'),
+    core.loadImage('./assets/poses/winter_4_finale.webp'),
+    core.loadImage('./assets/props/winter_christmas_tree.webp'),
+    core.loadImage('./assets/props/winter_gold_gear.webp'),
+    core.loadImage('./assets/props/winter_curtain_left.webp'),
+    core.loadImage('./assets/props/winter_curtain_right.webp'),
   ]);
 
   const { THREE } = H;
@@ -117,7 +69,7 @@ export async function buildPlayWinter(H, core, { onBurst, audio, haptics, winter
   const treeSh = core.makeGroundShadowMesh(THREE, 4.2, 1.5, 0.88); treeSh.position.set(0, 0.022, 0.04);
   treeWrap.add(treeSh, treeNode);
   const treePop = addWi(H.popup(null, null, { node: treeWrap, height: TREE_H, x: TREE_X, z: TREE_Z, yaw: 0.06, sway: 0.08, level: true }));
-  const treetopStar = makeTreetopStar(H);
+  const treetopStar = makeTreetopStar(H, { rOut: 0.62, rIn: 0.28, glow: 0.35, haloOp: 0.25, haloSc: 2.0 });
   treetopStar.group.position.set(0, STAR_LOCAL_Y - 0.14, 0.24);
   treePop.pivot.add(treetopStar.group);
 

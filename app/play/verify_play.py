@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import sys
 import time
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -12,6 +13,10 @@ from playwright.sync_api import sync_playwright
 
 PLAY_DIR = Path(__file__).resolve().parent
 FILM_ROOT = PLAY_DIR.parent
+REPO_ROOT = FILM_ROOT.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from browser_launch import launch_chromium  # noqa: E402
+
 OUT_DIR = FILM_ROOT / "frames" / "verify_play"
 BASE_URL = "http://127.0.0.1:18766/play.html"
 
@@ -161,7 +166,7 @@ def run_all():
     shots: list[Path] = []
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-gpu"])
+        browser = launch_chromium(p, headless=True)
 
         # 1. Portrait Viewport Auto-Landscape Stage (390x844 -> zero blocking veil, rotated 844x390 landscape!)
         ctx_p = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2)

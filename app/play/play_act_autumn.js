@@ -4,7 +4,7 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
-import { paintHillCard, addGroundedProp, createSpringRunner } from './play_world_helpers.js?v=46';
+import { paintHillCard, addGroundedProp, createSpringRunner } from './play_world_helpers.js';
 
 const BALLOON_H = 6.9;
 
@@ -28,16 +28,15 @@ function buildHandPaintedHotAirBalloon(H, imgBalloon) {
 }
 
 export async function buildPlayAutumn(H, core, { onBurst, audio, haptics }) {
-  const V = '?v=50';
   const [aWatch, aCatch, aShare, aKeep, imgGinkgoTree, imgRoseTree, imgGinkgoLeaf, imgBalloon] = await Promise.all([
-    core.loadImage(`./assets/poses/autumn_1_watch.webp${V}`),
-    core.loadImage(`./assets/poses/autumn_2_catch.webp${V}`),
-    core.loadImage(`./assets/poses/autumn_3_share.webp${V}`),
-    core.loadImage(`./assets/poses/autumn_4_keep.webp${V}`),
-    core.loadImage(`./assets/props/autumn_ginkgo_tree.webp${V}`),
-    core.loadImage(`./assets/props/autumn_rose_tree.webp${V}`),
-    core.loadImage(`./assets/props/autumn_ginkgo_leaf.webp${V}`),
-    core.loadImage(`./assets/props/autumn_hot_air_balloon.webp${V}`),
+    core.loadImage('./assets/poses/autumn_1_watch.webp'),
+    core.loadImage('./assets/poses/autumn_2_catch.webp'),
+    core.loadImage('./assets/poses/autumn_3_share.webp'),
+    core.loadImage('./assets/poses/autumn_4_keep.webp'),
+    core.loadImage('./assets/props/autumn_ginkgo_tree.webp'),
+    core.loadImage('./assets/props/autumn_rose_tree.webp'),
+    core.loadImage('./assets/props/autumn_ginkgo_leaf.webp'),
+    core.loadImage('./assets/props/autumn_hot_air_balloon.webp'),
   ]);
 
   const { THREE } = H;

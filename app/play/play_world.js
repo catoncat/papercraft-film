@@ -1,12 +1,12 @@
 // papercraft_film / play / play_world.js
 // Unified 4-Season Panorama Coordinator: Opening Pop-Up Fold, Hand-Cut Paper Wish Rings, Sky Wind Streams & Burst Pool.
 import * as core from '../seasons/seasons_core.js';
-import { createPaperWishRingTemplates, smootherstep } from './play_world_helpers.js?v=46';
-import { createWatercolorSkyDome } from './play_world_sky.js?v=46';
-import { buildPlaySpring } from './play_act_spring.js?v=49';
-import { buildPlaySummer } from './play_act_summer.js?v=49';
-import { buildPlayAutumn } from './play_act_autumn.js?v=49';
-import { buildPlayWinter } from './play_act_winter.js?v=49';
+import { createPaperWishRingTemplates, smootherstep } from './play_world_helpers.js';
+import { createWatercolorSkyDome } from './play_world_sky.js';
+import { buildPlaySpring } from './play_act_spring.js';
+import { buildPlaySummer } from './play_act_summer.js';
+import { buildPlayAutumn } from './play_act_autumn.js';
+import { buildPlayWinter } from './play_act_winter.js';
 
 const SEASON_STOPS = [
   { id: 'spring', x: 0,   mood: core.SEASON_MOODS.spring, bg: '#dfe4bc', beyond: '#dfe4bc' },

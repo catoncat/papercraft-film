@@ -69,6 +69,7 @@ papercraft-film/
 │   ├── seasons/                     # 共享配置与电影版四幕
 │   │   ├── film_config.js           # ★ 单源真值（SSOT）：姓名变量、落款、诗句、配乐、MP4 预设
 │   │   ├── cast.local.example.json  # 本地私有配置模板（复制为 cast.local.json 使用）
+│   │   ├── stage_primitives.js      # ★ 共享 3D 舞台几何原语：春幕弯月拱桥/溪流/小船、冬幕星灯与树灯遮罩
 │   │   ├── seasons_core.js          # ★ 共享时空基准：ACT_STRIDE_X=52、地面、3D 纸飞机、接触阴影
 │   │   ├── act1_spring.js .. act4_winter.js
 │   │   ├── panorama_bridges.js / paper_plane_trail.js / seasons_hud.js / seasons_music.js
@@ -84,7 +85,10 @@ papercraft-film/
 │   └── verify_4seasons.py           # 电影版 E2E + 60fps + 胶片条自动化验收
 ├── scripts/
 │   ├── serve.py                     # 无缓存本地静态预览服务（默认 127.0.0.1:18766 托管 app/）
-│   └── build_papercraft_mp4.py      # 电影版 1080p 60fps 双版 MP4 确定性导出脚本
+│   ├── browser_launch.py            # 跨平台 Playwright 启动封装（macOS Metal / Linux·Windows GPU·SwiftShader 回退）
+│   ├── build_dist.py                # 零依赖静态发布打包器（输出 dist/，自动统一缓存号与零 404 占位配置）
+│   └── build_papercraft_mp4.py      # 电影版 1080p 60fps 双版 MP4 确定性导出脚本（支持 --public / --no-names）
+├── dist/                            # `build_dist.py` 生成的静态发布包（已 gitignore）
 ├── exports/                         # MP4 交付输出目录（.mp4 已 gitignore，与 app/ 物理隔离）
 └── context/
     └── docs/                        # 通用视觉提示词铁律与生图工具排障参考
@@ -100,10 +104,10 @@ papercraft-film/
 |---|---|---|
 | **换主角名字 / 落款 / 年份 / 诗句** | 私有定制：`app/seasons/cast.local.json`（从 `cast.local.example.json` 复制）<br>修改公开默认：`app/seasons/film_config.js` | 禁在 `play_ui.js`、`act4_winter.js` 或测试里硬编码人名；全部读取 `FILM_CONFIG.cast` / `FILM_CONFIG.dedication`。 |
 | **换人物立绘或新增季节道具** | 1. 洋红底（`#FF00FF`）原图放入 `app/frames/raw_poses/` 或 `app/frames/raw_props/`<br>2. 运行抠图脚本输出透明 PNG 到 `app/assets/poses/` 或 `props/`<br>3. 同步转 `.webp` 供互动版加载 | 先读 `context/docs/director-prompt-laws.md`；用 `--verify-only` 确认零洋红残留、脚底零悬空、同季帧间偏移 `(0,0)`。 |
-| **改互动版飞行物理 / 关卡 / 彩蛋 / UI** | 飞行：`app/play/play_flight.js`、`play_world.js`<br>八音盒：`app/play/play_toybox.js`、`play_act_*.js`<br>UI 与明信片：`app/play.html`、`app/play/play_ui.js` | 修改被静态 `import` 的 `play/*.js` 或贴图后，按需递增 `play.html` / `play_app.js` 里的 `?v=NN` 缓存穿透号。 |
-| **改电影版四幕舞台 / 镜头 / 节奏** | `app/seasons/act1_spring.js`..`act4_winter.js`、`app/journey_4seasons.js` | 若涉及共享舞台视觉修复，对照 `app/seasons/SYNC_TO_PLAY.md` 同步更新 `app/play/play_act_*.js`。 |
-| **导出 1080p 60fps 成片 MP4** | 运行 `scripts/build_papercraft_mp4.py` | 自动读取当前 `cast.local.json`（若存在）渲染落款，并单次输出分享版与母带版到 `exports/`。 |
-| **公网静态发布（手机扫码直开）** | 直接部署 `app/` 目录到 Cloudflare Pages / Vercel / GitHub Pages | 零后端依赖；若发公开 Demo 请勿上传 `cast.local.json` 与 `app/frames/`，需要定制姓名可用 URL 参数 `?sister=...&brother=...`。 |
+| **改互动版飞行物理 / 关卡 / 彩蛋 / UI** | 飞行：`app/play/play_flight.js`、`play_world.js`<br>八音盒：`app/play/play_toybox.js`、`play_act_*.js`<br>UI 与明信片：`app/play.html`、`app/play/play_ui.js` | 源码中无需手写 `?v=` 缓存号；发布时由 `scripts/build_dist.py` 自动注入统一 Git SHA 版本戳。 |
+| **改电影版四幕舞台 / 镜头 / 节奏** | `app/seasons/act1_spring.js`..`act4_winter.js`、`app/journey_4seasons.js` | 春幕拱桥/溪流/纸船与冬幕星灯/树灯遮罩已抽到 `app/seasons/stage_primitives.js` 共享；其余舞台同步见 `app/seasons/SYNC_TO_PLAY.md`。 |
+| **导出 1080p 60fps 成片 MP4** | 运行 `scripts/build_papercraft_mp4.py` | 默认读取 `cast.local.json`；加 `--public` 导出公开脱敏版（`小星 · 小愿`），加 `--no-names` 导出无名通用版，也可 `--sister` / `--brother` 临时覆写。 |
+| **公网静态发布（手机扫码直开）** | 运行 `python3 scripts/build_dist.py` 生成 `dist/` 并部署 | 自动剔除 `frames/` 与脚本、将 `play.html` 同步为 `index.html`、写入 `{}` 避免 `cast.local.json` 404；可用 `--no-names`、`--sister/--brother` 或 `--mobile-only` 定制包体。 |
 
 ---
 
@@ -136,7 +140,7 @@ python3 scripts/serve.py
 ```
 
 ### 5.2 运行双线自动化 E2E + 60fps 验收（每次改代码必跑）
-> **前置条件**：先保持 `python3 scripts/serve.py` 运行（监听 `127.0.0.1:18766`）。验收脚本默认使用 macOS Chrome Metal 硬件加速（`--use-angle=metal --enable-gpu`）；若在 Linux/Windows 上运行，可按环境调整 Playwright 启动参数。
+> **前置条件**：先保持 `python3 scripts/serve.py` 运行（监听 `127.0.0.1:18766`）。浏览器启动统一走 `scripts/browser_launch.py`（macOS 自动用 Metal，Linux/Windows 自动选用 GPU 或 SwiftShader 回退，支持 `PLAYWRIGHT_CHANNEL` 覆盖）。
 > **视觉必检**：跑完验收后**务必用图像查看工具肉眼检查**生成的 `app/frames/verify_play/contact_sheet.jpg`、`07b_keepsake_postcard.png` 与 `app/frames/verify_4seasons/filmstrip_*.jpg`，不要只看 JSON 报告。
 
 ```bash
@@ -147,13 +151,17 @@ uv run --with pillow --with playwright python3 app/play/verify_play.py
 uv run --with pillow --with numpy --with playwright python3 app/verify_4seasons.py
 ```
 
-### 5.3 导出电影版 1080p 60fps 双版本 MP4（需本机安装 `ffmpeg` / `ffprobe`）
+### 5.3 构建纯静态发布包与导出 1080p 60fps 双版本 MP4
 ```bash
+# 1) 构建零 404、带统一缓存号的生产静态包（输出到 dist/，默认 index.html = play.html）
+python3 scripts/build_dist.py
+# 可选：--mobile-only（仅互动版 WebP 极简包）  --no-names（无名通用版）  --sister A --brother B
+
+# 2) 导出电影版 1080p 60fps 双版本 MP4 到 exports/（需本机安装 ffmpeg / ffprobe）
 uv run --with pillow --with playwright python3 scripts/build_papercraft_mp4.py
-# 单次录制自动同时产出到 exports/：
-#   exports/折纸里的童年长路_四季星愿_1080p_分享版.mp4 (~44 MB)
-#   exports/折纸里的童年长路_四季星愿_1080p_60fps.mp4  (高码率母带)
-# 可选参数：--preset share|master|both  --season all|spring|summer|autumn|winter
+# 导出脱敏公开版（忽略本机 cast.local.json，输出 *_公开版_1080p_*.mp4）：
+uv run --with pillow --with playwright python3 scripts/build_papercraft_mp4.py --public
+# 可选参数：--no-names  --sister 名字A --brother 名字B  --preset share|master|both  --season all|spring|summer|autumn|winter
 ```
 
 ### 5.4 立绘/道具抠图与质检（修改 `raw_poses/` 或 `raw_props/` 后）

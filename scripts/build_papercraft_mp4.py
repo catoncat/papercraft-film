@@ -16,17 +16,25 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlencode
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+from browser_launch import launch_chromium  # noqa: E402
+
+REPO_ROOT = SCRIPTS_DIR.parent
 FILM_DIR = REPO_ROOT / "app"
 DEFAULT_MASTER_OUT = REPO_ROOT / "exports" / "折纸里的童年长路_四季星愿_1080p_60fps.mp4"
 DEFAULT_SHARE_OUT = REPO_ROOT / "exports" / "折纸里的童年长路_四季星愿_1080p_分享版.mp4"
+PUBLIC_MASTER_OUT = REPO_ROOT / "exports" / "折纸里的童年长路_四季星愿_公开版_1080p_60fps.mp4"
+PUBLIC_SHARE_OUT = REPO_ROOT / "exports" / "折纸里的童年长路_四季星愿_公开版_1080p_分享版.mp4"
 
 PRESETS = {
     "share": {"crf": 21, "maxrate": "10M", "bufsize": "20M", "gop": 120, "audio_br": "192k"},
@@ -39,14 +47,14 @@ CAL_PATCHES = [
 ]
 
 
-def start_chunk_server(root_dir: Path, upload_state: dict) -> tuple[int, str, http.server.ThreadingHTTPServer]:
+def start_chunk_server(root_dir: Path, upload_state: dict, *, ignore_local_cast: bool = False) -> tuple[int, str, http.server.ThreadingHTTPServer]:
     lock = threading.Lock()
     token = secrets.token_hex(12)
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
             clean_path = self.path.split("?", 1)[0]
-            if clean_path == "/seasons/cast.local.json" and not Path(self.translate_path(clean_path)).is_file():
+            if clean_path == "/seasons/cast.local.json" and (ignore_local_cast or not Path(self.translate_path(clean_path)).is_file()):
                 body = b"{}\n"
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -193,9 +201,10 @@ def encode_variant(h264_raw: Path, music_wav: Path, out_mp4: Path, tmp_dir: Path
 
 def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height: int = 1080,
                fps: int = 60, duration: float = 38.00, season: str = "all",
-               proof_jpg: Path | None = None) -> dict:
+               proof_jpg: Path | None = None, *, ignore_local_cast: bool = False,
+               extra_query: dict[str, str] | None = None) -> dict:
     upload_state: dict = {}
-    port, chunk_path, srv = start_chunk_server(FILM_DIR, upload_state)
+    port, chunk_path, srv = start_chunk_server(FILM_DIR, upload_state, ignore_local_cast=ignore_local_cast)
     t_start = time.perf_counter()
 
     try:
@@ -205,13 +214,16 @@ def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height:
             music_wav = tmp_dir / "score_48k.wav"
 
             with sync_playwright() as p:
-                browser = p.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-gpu"])
+                browser = launch_chromium(p, headless=True)
                 page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
                 errs: list[str] = []
                 page.on("console", lambda m: errs.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
                 page.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
 
-                url = f"http://127.0.0.1:{port}/journey.html?capture=1&size={width}x{height}&season={season}"
+                q_params = {"capture": "1", "size": f"{width}x{height}", "season": season}
+                if extra_query:
+                    q_params.update(extra_query)
+                url = f"http://127.0.0.1:{port}/journey.html?{urlencode(q_params)}"
                 page.goto(url, wait_until="domcontentloaded")
                 deadline = time.time() + 30.0
                 while time.time() < deadline:
@@ -365,25 +377,44 @@ def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--preset", choices=["both", "share", "master"], default="both")
-    ap.add_argument("--out-share", type=Path, default=DEFAULT_SHARE_OUT)
-    ap.add_argument("--out-master", type=Path, default=DEFAULT_MASTER_OUT)
+    ap.add_argument("--out-share", type=Path, default=None)
+    ap.add_argument("--out-master", type=Path, default=None)
     ap.add_argument("--width", type=int, default=1920)
     ap.add_argument("--height", type=int, default=1080)
     ap.add_argument("--fps", type=int, default=60)
     ap.add_argument("--duration", type=float, default=38.00)
     ap.add_argument("--season", choices=["all", "spring", "summer", "autumn", "winter"], default="all")
     ap.add_argument("--proof", type=Path, default=FILM_DIR / "frames/verify_4seasons/mp4_export_proof.jpg")
+    ap.add_argument("--public", action="store_true", help="Ignore local cast.local.json and render public placeholder names")
+    ap.add_argument("--no-names", action="store_true", help="Render universal dedication without character names")
+    ap.add_argument("--sister", default=None, help="Override sister name for this export")
+    ap.add_argument("--brother", default=None, help="Override brother name for this export")
+    ap.add_argument("--dedication", default=None, help="Override dedication title for this export")
     args = ap.parse_args()
+
+    is_desensitized = args.public or args.no_names or any(v is not None for v in (args.sister, args.brother, args.dedication))
+    out_share = args.out_share or (PUBLIC_SHARE_OUT if is_desensitized else DEFAULT_SHARE_OUT)
+    out_master = args.out_master or (PUBLIC_MASTER_OUT if is_desensitized else DEFAULT_MASTER_OUT)
+    extra_query: dict[str, str] = {}
+    if args.no_names:
+        extra_query["noname"] = "1"
+    if args.sister is not None:
+        extra_query["sister"] = args.sister
+    if args.brother is not None:
+        extra_query["brother"] = args.brother
+    if args.dedication is not None:
+        extra_query["dedication"] = args.dedication
 
     targets: list[tuple[str, Path, dict]] = []
     if args.preset in ("both", "share"):
-        targets.append(("share", args.out_share, PRESETS["share"]))
+        targets.append(("share", out_share, PRESETS["share"]))
     if args.preset in ("both", "master"):
-        targets.append(("master", args.out_master, PRESETS["master"]))
+        targets.append(("master", out_master, PRESETS["master"]))
 
     summary = render_mp4(
         targets=targets, width=args.width, height=args.height,
         fps=args.fps, duration=args.duration, season=args.season, proof_jpg=args.proof,
+        ignore_local_cast=is_desensitized, extra_query=extra_query,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

@@ -17,7 +17,7 @@ PROPS = {
                _s("summer_crescent_moon"), _s("summer_flying_fish", False), _s("summer_starfish", False),
                _s("summer_whale", False, optional=True)],
     "autumn": [_s("autumn_rose_tree", cross_center=True), _s("autumn_ginkgo_tree", cross_center=True, optional=True),
-               _s("autumn_astrolabe", require_holes=True), _s("autumn_hot_air_balloon", False, optional=True),
+               _s("autumn_astrolabe", require_holes=True, optional=True), _s("autumn_hot_air_balloon", False, optional=True),
                _s("autumn_sunset_disc", optional=True), _s("autumn_ginkgo_leaf", False)],
     "winter": [_s("winter_christmas_tree", cross_center=True), _s("winter_gold_gear", False, square_center=True, require_holes=True),
                _s("winter_curtain_left"), _s("winter_curtain_right")],

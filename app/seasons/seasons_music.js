@@ -5,9 +5,10 @@
 //   3. Winter treetop star-ignition F#-Major crystal wind-chimes (`t = 31.40s`)
 import { midiToHz, makeHallIR, scheduleWarmBell } from 'papercraft/lib/paper-music.js';
 import { FLAP_PRESETS, flapParams, synthFlap, Biquad, noiseGen } from 'papercraft/lib/paper-sound.js';
+import { FILM_CONFIG } from './film_config.js';
 
-export const SCORE_DURATION = 38.00;
-const PIANO_URL = './assets/audio/four_seasons_piano.mp3?v=2';
+export const SCORE_DURATION = FILM_CONFIG.audio.durationSec;
+const PIANO_URL = FILM_CONFIG.audio.pianoUrl;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
 

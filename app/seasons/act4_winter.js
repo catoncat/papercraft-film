@@ -5,13 +5,11 @@ import { makeCard, layeredCard, imageCard } from 'papercraft/lib/paperkit-3d.js'
 import { polarCameraPos } from 'papercraft/lib/paper-motion.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { FILM_CONFIG } from './film_config.js';
+import { WINTER_STAGE_SPEC, makeStarPts, makeTreeGlowCanvas, makeTreetopStar } from './stage_primitives.js';
 
 export const ACT4_DURATION = 11.70;
 const STAR_IGNITE_T = 5.10;
-const HERO_X = 1.85, HERO_Z = 0.95, HERO_H = 5.15;
-const TREE_X = -3.45, TREE_Z = -0.35, TREE_H = 6.95;
-const STAR_Y_FRAC = 0.9132;
-const STAR_LOCAL_Y = +(TREE_H * STAR_Y_FRAC).toFixed(3);
+const { heroX: HERO_X, heroZ: HERO_Z, heroH: HERO_H, treeX: TREE_X, treeZ: TREE_Z, treeH: TREE_H, starLocalY: STAR_LOCAL_Y } = WINTER_STAGE_SPEC;
 const STAR_POS = [TREE_X, STAR_LOCAL_Y, TREE_Z + 0.25];
 
 const C = {
@@ -21,11 +19,15 @@ const C = {
   edge: '#f7f0e0', ink: '#3d2817',
 };
 
+const FINALE_BEAT_LABEL = FILM_CONFIG.cast.noNames
+  ? '落版·致闪闪发光的童年'
+  : `落版·致${FILM_CONFIG.cast.sister}与${FILM_CONFIG.cast.brother}`;
+
 export const ACT4_WINTER_BEATS = [
   { id: 'b1', actLabel: '第四幕 · 冬', t0: 0.00, t1: 2.75, pose: 'arrive',     label: '幕启·纸飞机拂星写诗', title: '幕启·纸飞机拂星写诗' },
   { id: 'b2', actLabel: '第四幕 · 冬', t0: 2.75, t1: 5.10, pose: 'light_tree', label: '引愿·回旋点亮树顶星', title: '引愿·回旋点亮树顶星' },
   { id: 'b3', actLabel: '第四幕 · 冬', t0: 5.10, t1: 7.75, pose: 'wonder',     label: '亮星·满树暖光共仰望', title: '亮星·满树暖光共仰望' },
-  { id: 'b4', actLabel: '第四幕 · 冬', t0: 7.75, t1: 11.70, pose: 'finale',    label: `落版·致${FILM_CONFIG.cast.sister}与${FILM_CONFIG.cast.brother}`, title: `落版·致${FILM_CONFIG.cast.sister}与${FILM_CONFIG.cast.brother}` },
+  { id: 'b4', actLabel: '第四幕 · 冬', t0: 7.75, t1: 11.70, pose: 'finale',    label: FINALE_BEAT_LABEL, title: FINALE_BEAT_LABEL },
 ];
 
 const CAM_KEYS = [
@@ -39,67 +41,16 @@ const CAM_KEYS = [
 
 const sm = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
-function makeStarPts(rOut, rIn = rOut * 0.44, spikes = 5) {
-  const pts = [];
-  for (let i = 0; i < spikes * 2; i++) {
-    const a = Math.PI / 2 + (i * Math.PI) / spikes, r = i % 2 === 0 ? rOut : rIn;
-    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-  }
-  return pts;
-}
-
-function makeTreeGlowCanvas(img) {
-  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
-  const id = g.getImageData(0, 0, w, h), d = id.data, yCut = Math.floor(h * 0.16);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4, r = d[i], gr = d[i + 1], b = d[i + 2], a = d[i + 3];
-      const v = (y > yCut && a > 128 && r > 215 && gr > 175 && b < 158) ? 255 : 0;
-      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
-    }
-  }
-  g.putImageData(id, 0, 0);
-  return c;
-}
-
-function makeTreetopStar(H) {
-  const { THREE } = H, g = new THREE.Group();
-  const hc = document.createElement('canvas'); hc.width = hc.height = 128;
-  const hg = hc.getContext('2d'), gr = hg.createRadialGradient(64, 64, 2, 64, 64, 60);
-  gr.addColorStop(0, 'rgba(255,246,190,0.95)'); gr.addColorStop(0.38, 'rgba(255,212,92,0.52)');
-  gr.addColorStop(0.75, 'rgba(255,186,60,0.12)'); gr.addColorStop(1, 'rgba(255,180,50,0)');
-  hg.fillStyle = gr; hg.fillRect(0, 0, 128, 128);
-  const haloMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.0 });
-  const halo = new THREE.Sprite(haloMat); halo.scale.set(1.8, 1.8, 1); halo.position.z = -0.02;
-  const starCard = makeCard(makeStarPts(0.58, 0.26), {
-    paper: H.paper, seed: 432, thickness: 0.06, edgeWidth: 0.05, edgeColor: C.edge, ink: C.ink,
-    back: 'mirror', folds: [], glowColor: '#ffe27a', glow: 0.04,
-    paint: (P) => { P.gradient(C.goldBright, C.goldDeep, 0.35); P.felt(0.26); P.glow((gc) => { gc.beginPath(); gc.arc(0, 0, 0.54, 0, Math.PI * 2); gc.fill(); }); },
-  });
-  g.add(halo, starCard);
-  return {
-    group: g,
-    setState: (glowV, haloOp, haloSc) => {
-      starCard.userData.setGlow?.(glowV);
-      haloMat.opacity = haloOp;
-      halo.scale.set(haloSc, haloSc, 1);
-    },
-  };
-}
-
 export async function buildAct4(H, core, offsetX = 156) {
-  const V = '?v=39';
   const [imgArrive, imgLight, imgWonder, imgFinale, imgTree, imgGear, imgCurtainL, imgCurtainR] = await Promise.all([
-    core.loadImage(`./assets/poses/winter_1_arrive.png${V}`),
-    core.loadImage(`./assets/poses/winter_2_light_tree.png${V}`),
-    core.loadImage(`./assets/poses/winter_3_wonder.png${V}`),
-    core.loadImage(`./assets/poses/winter_4_finale.png${V}`),
-    core.loadImage(`./assets/props/winter_christmas_tree.png${V}`),
-    core.loadImage(`./assets/props/winter_gold_gear.png${V}`),
-    core.loadImage(`./assets/props/winter_curtain_left.png${V}`),
-    core.loadImage(`./assets/props/winter_curtain_right.png${V}`),
+    core.loadImage('./assets/poses/winter_1_arrive.png'),
+    core.loadImage('./assets/poses/winter_2_light_tree.png'),
+    core.loadImage('./assets/poses/winter_3_wonder.png'),
+    core.loadImage('./assets/poses/winter_4_finale.png'),
+    core.loadImage('./assets/props/winter_christmas_tree.png'),
+    core.loadImage('./assets/props/winter_gold_gear.png'),
+    core.loadImage('./assets/props/winter_curtain_left.png'),
+    core.loadImage('./assets/props/winter_curtain_right.png'),
   ]);
 
   const group = new H.THREE.Group(); group.name = 'act4_winter'; group.position.x = offsetX; H.scene.add(group);

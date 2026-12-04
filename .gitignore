@@ -1,11 +1,13 @@
 .DS_Store
+.cloudflare/
 __pycache__/
 *.pyc
 
 # Local personalized cast / dedication override (copy from app/seasons/cast.local.example.json)
 app/seasons/cast.local.json
 
-# Reproducible exported MP4 deliverables (rebuild via scripts/build_papercraft_mp4.py)
+# Reproducible static deploy bundle & exported MP4 deliverables
+dist/
 exports/*.mp4
 
 # Generated E2E verification captures (may contain personalized names from cast.local.json)

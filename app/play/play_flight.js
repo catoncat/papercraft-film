@@ -2,7 +2,7 @@
 // Phase 1 Wind-Rider Flight: Flick-to-Launch (ZERO double-plane, ZERO fake parabola),
 // Matrix-Exact Tail-Crease Camera-Facing Ribbon Trail, Dynamic Glide Physics, Barrel Roll & Winter Star Finale.
 import { make3DPaperPlane } from '../seasons/seasons_core.js';
-import { getStageSize, viewportToStage } from './play_world_helpers.js?v=46';
+import { getStageSize, viewportToStage } from './play_world_helpers.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

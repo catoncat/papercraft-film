@@ -2,7 +2,7 @@
 // Phase 2 Free-Camera Diorama Music Box: Single-Finger Pan (X+Z), Pinch/Wheel Zoom, Bounded 3D Orbit (Yaw ±18°, Pitch 8°..24°),
 // Gyroscope Parallax, Hold-to-Listen Conch, Hold-to-Climb Balloon, Palm-Breeze Swipe & Raycast Interactive Eggs.
 import * as THREE from 'three';
-import { smootherstep, getStageSize, viewportToStage, stageToViewport } from './play_world_helpers.js?v=46';
+import { smootherstep, getStageSize, viewportToStage, stageToViewport } from './play_world_helpers.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

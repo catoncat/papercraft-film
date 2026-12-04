@@ -4,24 +4,23 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
-import { paintHillCard, createSpringRunner } from './play_world_helpers.js?v=46';
+import { paintHillCard, createSpringRunner } from './play_world_helpers.js';
 
 const shoreZ = (x) => -2.1 + Math.sin(x * 0.11 + 0.4) * 0.48 + Math.cos(x * 0.23) * 0.24;
 
 export async function buildPlaySummer(H, core, { onBurst, audio, haptics }) {
-  const V = '?v=49';
   const [sIdle, sListen, sShare, sLaugh, imgJelly, imgCoral, imgConch, imgMoon, imgFish, imgStar, imgWhale] = await Promise.all([
-    core.loadImage(`./assets/poses/summer_bench_1_idle.webp${V}`),
-    core.loadImage(`./assets/poses/summer_bench_2_listen.webp${V}`),
-    core.loadImage(`./assets/poses/summer_bench_3_share.webp${V}`),
-    core.loadImage(`./assets/poses/summer_bench_4_laugh.webp${V}`),
-    core.loadImage(`./assets/props/summer_jellyfish_tree.webp${V}`),
-    core.loadImage(`./assets/props/summer_coral.webp${V}`),
-    core.loadImage(`./assets/props/summer_conch.webp${V}`),
-    core.loadImage(`./assets/props/summer_crescent_moon.webp${V}`),
-    core.loadImage(`./assets/props/summer_flying_fish.webp${V}`),
-    core.loadImage(`./assets/props/summer_starfish.webp${V}`),
-    core.loadImage(`./assets/props/summer_whale.webp${V}`),
+    core.loadImage('./assets/poses/summer_bench_1_idle.webp'),
+    core.loadImage('./assets/poses/summer_bench_2_listen.webp'),
+    core.loadImage('./assets/poses/summer_bench_3_share.webp'),
+    core.loadImage('./assets/poses/summer_bench_4_laugh.webp'),
+    core.loadImage('./assets/props/summer_jellyfish_tree.webp'),
+    core.loadImage('./assets/props/summer_coral.webp'),
+    core.loadImage('./assets/props/summer_conch.webp'),
+    core.loadImage('./assets/props/summer_crescent_moon.webp'),
+    core.loadImage('./assets/props/summer_flying_fish.webp'),
+    core.loadImage('./assets/props/summer_starfish.webp'),
+    core.loadImage('./assets/props/summer_whale.webp'),
   ]);
 
   const { THREE } = H;

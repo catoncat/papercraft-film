@@ -44,21 +44,26 @@ python3 scripts/serve.py
 2. **URL 参数临时覆盖（适合静态部署与在线演示）**：
    ```text
    http://127.0.0.1:18766/play.html?sister=小星&brother=小愿
+   # 或无名通用落款：
+   http://127.0.0.1:18766/play.html?noname=1
    ```
 
-## 自动化验收与 MP4 导出
+## 自动化验收、静态打包与 MP4 导出
 
 ```bash
-# 互动版 E2E + 60fps 验收（需先启动 scripts/serve.py）
+# 互动版 E2E + 60fps 验收（需先启动 scripts/serve.py，跨平台自动适配 Chromium）
 uv run --with pillow --with playwright python3 app/play/verify_play.py
 
 # 电影版 E2E + 60fps + 胶片条验收
 uv run --with pillow --with numpy --with playwright python3 app/verify_4seasons.py
 
-# 导出 1080p 60fps 双版本 MP4 到 exports/（需本机有 ffmpeg/ffprobe）
-uv run --with pillow --with playwright python3 scripts/build_papercraft_mp4.py
+# 导出 1080p 60fps 双版本 MP4 到 exports/（加 --public 可导出脱敏公开版，--no-names 导出无名版）
+uv run --with pillow --with playwright python3 scripts/build_papercraft_mp4.py --public
+
+# 生成生产静态发布包 dist/（剔除源图与脚本、统一缓存戳、零 404 静态托管）
+python3 scripts/build_dist.py
 ```
 
 ## 静态部署
 
-`app/` 即为完整静态站点，零后端与构建依赖，可直接部署到 GitHub Pages、Cloudflare Pages 或 Vercel（建议发布前排除 `app/frames/` 目录以减小体积）。
+运行 `python3 scripts/build_dist.py` 生成的 `dist/` 即为完整零依赖静态站点（`index.html` 默认直开互动版，同时包含 `journey.html` 电影版），可直接部署到 Cloudflare Workers Assets / Pages、GitHub Pages 或 Vercel。

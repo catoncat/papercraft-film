@@ -2,7 +2,7 @@
 // Zero-Emoji Cotton-Paper Craft UI: Safe Pause Sheet (zero accidental flight exit), Hand-Painted Mini Season Dock,
 // Flick Wind Preview, Sky Wake Poems & Keepsake Postcard PNG Composer.
 import { FILM_CONFIG } from '../seasons/film_config.js';
-import { getStageSize, isStageRotated } from './play_world_helpers.js?v=46';
+import { getStageSize, isStageRotated } from './play_world_helpers.js';
 
 const SEASON_STYLE = {
   spring: { dark: false, c1: '#35200e', c2: '#4d3017', sh: '0 1px 10px rgba(252,248,232,0.95), 0 1px 2px rgba(255,252,244,0.98)' },

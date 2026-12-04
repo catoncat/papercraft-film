@@ -84,16 +84,15 @@ function makePaleSunDiscPopup(H, { x = -3.8, z = -32.5, radius = 3.8, sinkY = -1
 }
 
 export async function buildAct3(H, core, offsetX = 104) {
-  const V = '?v=50';
   const [imgWatch, imgCatch, imgShare, imgKeep, imgGinkgoTree, imgRoseTree, imgBalloon, imgGinkgo] = await Promise.all([
-    core.loadImage(`./assets/poses/autumn_1_watch.png${V}`),
-    core.loadImage(`./assets/poses/autumn_2_catch.png${V}`),
-    core.loadImage(`./assets/poses/autumn_3_share.png${V}`),
-    core.loadImage(`./assets/poses/autumn_4_keep.png${V}`),
-    core.loadImage(`./assets/props/autumn_ginkgo_tree.png${V}`),
-    core.loadImage(`./assets/props/autumn_rose_tree.png${V}`),
-    core.loadImage(`./assets/props/autumn_hot_air_balloon.png${V}`),
-    core.loadImage(`./assets/props/autumn_ginkgo_leaf.png${V}`),
+    core.loadImage('./assets/poses/autumn_1_watch.png'),
+    core.loadImage('./assets/poses/autumn_2_catch.png'),
+    core.loadImage('./assets/poses/autumn_3_share.png'),
+    core.loadImage('./assets/poses/autumn_4_keep.png'),
+    core.loadImage('./assets/props/autumn_ginkgo_tree.png'),
+    core.loadImage('./assets/props/autumn_rose_tree.png'),
+    core.loadImage('./assets/props/autumn_hot_air_balloon.png'),
+    core.loadImage('./assets/props/autumn_ginkgo_leaf.png'),
   ]);
 
   const group = new THREE.Group(); group.name = 'act3_autumn'; group.position.x = offsetX; H.scene.add(group);

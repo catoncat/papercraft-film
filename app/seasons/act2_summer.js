@@ -104,19 +104,18 @@ function paintSeasideGround(H, core, rnd) {
 }
 
 export async function buildAct2(H, core, offsetX = 52) {
-  const V = '?v=49';
   const [imgIdle, imgListen, imgShare, imgLaugh, imgJelly, imgCoral, imgConch, imgMoon, imgFish, imgStarfish, imgWhale] = await Promise.all([
-    core.loadImage(`./assets/poses/summer_bench_1_idle.png${V}`),
-    core.loadImage(`./assets/poses/summer_bench_2_listen.png${V}`),
-    core.loadImage(`./assets/poses/summer_bench_3_share.png${V}`),
-    core.loadImage(`./assets/poses/summer_bench_4_laugh.png${V}`),
-    core.loadImage(`./assets/props/summer_jellyfish_tree.png${V}`),
-    core.loadImage(`./assets/props/summer_coral.png${V}`),
-    core.loadImage(`./assets/props/summer_conch.png${V}`),
-    core.loadImage(`./assets/props/summer_crescent_moon.png${V}`),
-    core.loadImage(`./assets/props/summer_flying_fish.png${V}`),
-    core.loadImage(`./assets/props/summer_starfish.png${V}`),
-    core.loadImage(`./assets/props/summer_whale.png${V}`),
+    core.loadImage('./assets/poses/summer_bench_1_idle.png'),
+    core.loadImage('./assets/poses/summer_bench_2_listen.png'),
+    core.loadImage('./assets/poses/summer_bench_3_share.png'),
+    core.loadImage('./assets/poses/summer_bench_4_laugh.png'),
+    core.loadImage('./assets/props/summer_jellyfish_tree.png'),
+    core.loadImage('./assets/props/summer_coral.png'),
+    core.loadImage('./assets/props/summer_conch.png'),
+    core.loadImage('./assets/props/summer_crescent_moon.png'),
+    core.loadImage('./assets/props/summer_flying_fish.png'),
+    core.loadImage('./assets/props/summer_starfish.png'),
+    core.loadImage('./assets/props/summer_whale.png'),
   ]);
 
   const group = new H.THREE.Group(); group.name = 'act2_summer'; group.position.x = offsetX; H.scene.add(group);

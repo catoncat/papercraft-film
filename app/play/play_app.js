@@ -2,15 +2,15 @@
 // Main Orchestrator: Pop-Up Fold Opening, Flick-to-Launch Flight, Free Safe 3D Toybox Camera, iPhone Haptics & Keepsake Postcard.
 import { polarCameraPos } from 'papercraft/lib/paper-motion.js';
 import { FLAP_PRESETS } from 'papercraft/lib/paper-sound.js';
-import { createHarness } from '../harness.js?v=48';
+import { createHarness } from '../harness.js';
 import * as core from '../seasons/seasons_core.js';
 import { createPlayHaptics } from './play_haptics.js';
-import { createPlayAudio } from './play_audio.js?v=48';
-import { createPlayUI } from './play_ui.js?v=51';
-import { buildPlayWorld } from './play_world.js?v=50';
-import { smootherstep, syncStageLayout, isStageRotated, getStageSize } from './play_world_helpers.js?v=46';
-import { createFlightController } from './play_flight.js?v=50';
-import { createToyboxController } from './play_toybox.js?v=49';
+import { createPlayAudio } from './play_audio.js';
+import { createPlayUI } from './play_ui.js';
+import { buildPlayWorld } from './play_world.js';
+import { smootherstep, syncStageLayout, isStageRotated, getStageSize } from './play_world_helpers.js';
+import { createFlightController } from './play_flight.js';
+import { createToyboxController } from './play_toybox.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -184,11 +184,25 @@ H.setCameraController((t, dt, ctx) => {
 });
 
 H.start();
-if (H.renderer.domElement.parentElement !== stageCanvasHost) stageCanvasHost.appendChild(H.renderer.domElement);
+const glCanvas = H.renderer.domElement;
+if (glCanvas.parentElement !== stageCanvasHost) stageCanvasHost.appendChild(glCanvas);
 const handleStageResize = () => { syncStageLayout(); H.resize?.(); };
 window.addEventListener('resize', handleStageResize);
 window.visualViewport?.addEventListener('resize', handleStageResize);
 window.addEventListener('orientationchange', () => setTimeout(handleStageResize, 60));
+
+const glLostBanner = document.getElementById('webgl-lost-overlay');
+glCanvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  paused = true;
+  glLostBanner?.classList.add('visible');
+}, false);
+glCanvas.addEventListener('webglcontextrestored', () => {
+  glLostBanner?.classList.remove('visible');
+  paused = false;
+  handleStageResize();
+}, false);
+document.getElementById('btn-gl-reload')?.addEventListener('click', () => location.reload());
 
 await world.prewarmGpu({
   flight,

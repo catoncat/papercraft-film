@@ -235,6 +235,27 @@ export function createPlayAudio() {
     for (const [dt, midi, gain, pan] of seq) playChime(midi, { gain, pan, delay: dt });
   };
 
+  const resumeIfNeeded = () => {
+    if (!ctx) return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      ctx.resume().catch(() => {});
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopConchHold();
+      } else {
+        resumeIfNeeded();
+      }
+    });
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pageshow', resumeIfNeeded);
+    window.addEventListener('pointerdown', resumeIfNeeded, { passive: true });
+  }
+
   return {
     unlock, preloadBgm, isMuted: () => muted, setMuted, toggleMute: () => setMuted(!muted),
     playFlap, playLaunchSnap, playRingChime, playBarrelRoll, playShipBell,

@@ -161,7 +161,11 @@
     position: absolute; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
     background: rgba(16, 20, 36, 0.42); backdrop-filter: blur(8px); pointer-events: auto;
   }
-  #pause-overlay.visible { display: flex; }
+  #pause-overlay.visible, #webgl-lost-overlay.visible { display: flex; }
+  #webgl-lost-overlay {
+    position: absolute; inset: 0; z-index: 46; display: none; align-items: center; justify-content: center;
+    background: rgba(16, 20, 36, 0.54); backdrop-filter: blur(8px); pointer-events: auto;
+  }
   .pause-card {
     padding: 8px 12px; text-align: center;
     display: flex; flex-direction: column; gap: 14px; min-width: 248px;
@@ -233,7 +237,7 @@
   }
   #toybox-dock.dark .season-dot.active { background: rgba(46, 66, 136, 0.88); border-color: rgba(255, 224, 136, 0.82); }
 </style>
-<script type="importmap">{ "imports": { "three": "./lib/three.module.js", "papercraft/lib/paperkit-3d.js": "./lib/paperkit-3d.js?v=47", "papercraft/": "./" } }</script>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js", "papercraft/": "./" } }</script>
 </head>
 <body>
 <div id="stage-root">
@@ -309,6 +313,15 @@
     </div>
   </div>
 
+  <div id="webgl-lost-overlay" role="alertdialog" aria-label="画卷光影短暂休眠">
+    <div class="pause-card">
+      <div class="pause-title">画卷光影短暂休眠</div>
+      <div class="pause-actions">
+        <button id="btn-gl-reload" class="fc-btn gold" type="button">重新展开画卷</button>
+      </div>
+    </div>
+  </div>
+
   <div id="dedication-banner">
     <div class="ded-t"></div>
     <div class="ded-s"></div>
@@ -335,16 +348,16 @@
 
   <div id="toybox-dock" role="tablist" aria-label="四季画卷">
     <button class="season-dot active" data-season="spring" type="button" title="春" aria-label="春">
-      <img src="./assets/props/spring_tulip_tree.webp?v=45" alt="春">
+      <img src="./assets/props/spring_tulip_tree.webp" alt="春">
     </button>
     <button class="season-dot" data-season="summer" type="button" title="夏" aria-label="夏">
-      <img src="./assets/props/summer_conch.webp?v=45" alt="夏">
+      <img src="./assets/props/summer_conch.webp" alt="夏">
     </button>
     <button class="season-dot" data-season="autumn" type="button" title="秋" aria-label="秋">
-      <img src="./assets/props/autumn_ginkgo_leaf.webp?v=45" alt="秋">
+      <img src="./assets/props/autumn_ginkgo_leaf.webp" alt="秋">
     </button>
     <button class="season-dot" data-season="winter" type="button" title="冬" aria-label="冬">
-      <img src="./assets/props/winter_christmas_tree.webp?v=45" alt="冬">
+      <img src="./assets/props/winter_christmas_tree.webp" alt="冬">
     </button>
   </div>
 </div>
@@ -358,6 +371,6 @@
   s.transform = r ? 'translate(-50%, -50%) rotate(90deg)' : 'translate(-50%, -50%)';
 })();
 </script>
-<script type="module" src="./play/play_app.js?v=51"></script>
+<script type="module" src="./play/play_app.js"></script>
 </body>
 </html>

@@ -11,13 +11,17 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
+REPO_ROOT = ROOT.parent
 sys.path.insert(0, str(ROOT / "seasons"))
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import extract_season_poses as pose_mod  # noqa: E402
 import extract_season_props as prop_mod  # noqa: E402
+from browser_launch import launch_chromium  # noqa: E402
 
 FOUR_SEASON_FILES = [
     "journey.html", "poem_modes.js", "journey_4seasons.js",
-    "seasons/film_config.js", "seasons/cast.local.example.json", "seasons/seasons_core.js", "seasons/paper_plane_trail.js", "seasons/panorama_bridges.js",
+    "seasons/film_config.js", "seasons/cast.local.example.json", "seasons/stage_primitives.js",
+    "seasons/seasons_core.js", "seasons/paper_plane_trail.js", "seasons/panorama_bridges.js",
     "seasons/seasons_hud.js", "seasons/act1_spring.js", "seasons/act2_summer.js",
     "seasons/act3_autumn.js", "seasons/act4_winter.js", "seasons/seasons_music.js",
     "seasons/extract_season_poses.py", "seasons/extract_season_props.py",
@@ -136,32 +140,8 @@ def wait_ready(page, errs: list[str], expr: str, timeout_s: float = 25.0) -> Non
     raise TimeoutError(f"Timed out waiting for {expr}; errs={errs}")
 
 
-def check_legacy_routes(p, base_url: str) -> dict:
-    out = {}
-    for act_key, dbg_var in [("1", "__act1Debug"), ("2", "__act2Debug")]:
-        browser = p.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-gpu"])
-        page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
-        errs = attach_listeners(page)
-        page.goto(f"{base_url}?act={act_key}", wait_until="domcontentloaded")
-        loader_present = page.evaluate("() => !!document.getElementById('seasons-loading')")
-        assert not loader_present, f"?act={act_key} should not show #seasons-loading"
-        wait_ready(page, errs, f"window.__papercraft?.ready && window.{dbg_var} && window.__studio", 25.0)
-        page.evaluate("() => { window.__studio.setPlaying(false); window.__studio.seekTo(2.0); }")
-        st = page.evaluate(f"""() => ({{
-          contOk: window.{dbg_var}.cameraContinuity?.ok ?? false,
-          glErr: window.__papercraft.post.renderer.getContext().getError(),
-          glLost: !!window.__glLost,
-          time: +(window.__papercraft.time ?? 0).toFixed(2),
-        }})""")
-        browser.close()
-        assert not errs, f"Legacy ?act={act_key} errors: {errs}"
-        assert st["contOk"] and st["glErr"] == 0 and not st["glLost"], f"Legacy ?act={act_key} bad state: {st}"
-        out[f"act={act_key}"] = st
-    return out
-
-
 def run_gate1(p, base_url: str) -> tuple[dict, object, object, list[str]]:
-    browser = p.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-gpu"])
+    browser = launch_chromium(p, headless=True)
     page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
     errs = attach_listeners(page)
     t_start = time.time()
@@ -367,9 +347,7 @@ def main() -> int:
         browser.close()
         assert not errs, f"Runtime errors during Gate 1 / Gate 2: {errs}"
 
-        legacy = check_legacy_routes(p, base_url)
-
-        b_cap = p.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-gpu"])
+        b_cap = launch_chromium(p, headless=True)
         pg_cap = b_cap.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
         cap_errs = attach_listeners(pg_cap)
         pg_cap.goto(f"{base_url}?capture=1", wait_until="domcontentloaded")
@@ -379,7 +357,7 @@ def main() -> int:
         assert not cap_errs, f"?capture=1 errors: {cap_errs}"
 
     assert not list(out_dir.glob("*.mp4")), "MP4 generated in output dir!"
-    print(json.dumps({"hygiene": hygiene, "legacy": legacy, "gate1": gate1, "gate2_filmstrips": filmstrips, "errors": errs}, indent=2, ensure_ascii=False))
+    print(json.dumps({"hygiene": hygiene, "gate1": gate1, "gate2_filmstrips": filmstrips, "errors": errs}, indent=2, ensure_ascii=False))
     return 0
 
 

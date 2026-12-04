@@ -56,16 +56,20 @@ function readQueryOverride() {
     return '';
   };
   const out = {};
+  const noNames = q.get('noname') === '1' || q.get('noNames') === '1';
+  if (noNames) out.noNames = true;
   const sister = pick('sister', 'girl');
   const brother = pick('brother', 'boy');
   const title = pick('title');
   const subtitle = pick('subtitle');
   const yearLabel = pick('year');
+  const dedicationTitle = pick('dedication');
   if (sister) out.sister = sister;
   if (brother) out.brother = brother;
   if (title) out.title = title;
   if (subtitle) out.subtitle = subtitle;
   if (yearLabel) out.yearLabel = yearLabel;
+  if (dedicationTitle) out.dedicationTitle = dedicationTitle;
   return out;
 }
 
@@ -82,17 +86,20 @@ const localOverride = await loadLocalOverride();
 const queryOverride = readQueryOverride();
 const merged = { ...DEFAULT_CAST, ...localOverride, ...queryOverride };
 
-const sister = String(merged.sister || DEFAULT_CAST.sister);
-const brother = String(merged.brother || DEFAULT_CAST.brother);
+const noNames = Boolean(merged.noNames);
+const sister = noNames ? '' : String(merged.sister ?? DEFAULT_CAST.sister);
+const brother = noNames ? '' : String(merged.brother ?? DEFAULT_CAST.brother);
 const separator = merged.separator ?? DEFAULT_CAST.separator;
 const dedicationPrefix = merged.dedicationPrefix ?? DEFAULT_CAST.dedicationPrefix;
 const yearLabel = String(merged.yearLabel || DEFAULT_CAST.yearLabel);
-const pairText = `${sister}${separator}${brother}`;
+const hasPair = Boolean(sister || brother);
+const pairText = hasPair ? [sister, brother].filter(Boolean).join(separator) : '四季星愿';
 
 export const FILM_CONFIG = {
   title: String(merged.title || '折纸里的童年长路 · 四季星愿'),
   subtitle: String(merged.subtitle || `童年纪念立体绘卷 · ${yearLabel}`),
   cast: {
+    noNames,
     sister,
     brother,
     separator,
@@ -101,11 +108,11 @@ export const FILM_CONFIG = {
     pairText,
   },
   dedication: {
-    title: String(merged.dedicationTitle || `${dedicationPrefix}${pairText}`),
+    title: String(merged.dedicationTitle || (hasPair ? `${dedicationPrefix}${pairText}` : '致  闪闪发光的童年')),
     subtitle: String(merged.dedicationSubtitle || `四季星愿 · 童年纪念绘卷 · ${yearLabel}`),
   },
   audio: {
-    pianoUrl: String(merged.pianoUrl || './assets/audio/four_seasons_piano.mp3?v=2'),
+    pianoUrl: String(merged.pianoUrl || './assets/audio/four_seasons_piano.mp3'),
     durationSec: Number(merged.durationSec || 38.00),
   },
   poems: mergePoems(localOverride.poems),

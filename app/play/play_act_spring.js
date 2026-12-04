@@ -2,98 +2,32 @@
 // Interactive Spring Stage (offsetX = 0): Unbroken Arch Stream, Elevated Plank Footing (`root.position.y`),
 // Left-Third Moon Bridge (`x = -3.05`), 3D Bokeh Foreground + Z-Axis Cloud Boat & Palm-Breeze (ZERO flat-card birds!).
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { paperMaterial, makeCard, imageCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
+import { imageCard, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { make3DPaperPlane } from '../seasons/seasons_core.js';
-import { paintHillCard, addGroundedProp, createSpringRunner } from './play_world_helpers.js?v=46';
+import {
+  SPRING_BRIDGE_SPEC as BRIDGE, SPRING_BANK_PATHS,
+  springStreamX as streamX, springStreamDist as streamDist,
+  buildMoonBridge, makeOrigamiBoat,
+} from '../seasons/stage_primitives.js';
+import { paintHillCard, addGroundedProp, createSpringRunner } from './play_world_helpers.js';
 
-const BRIDGE = { x: -3.05, z: 0.70, span: 12.0, width: 3.50, crownH: 1.85 };
-const streamX = (z) => BRIDGE.x - (z - BRIDGE.z) * 0.24 + Math.sin((z - BRIDGE.z) * 0.16) * 0.95;
-const streamDist = (x, z) => Math.abs(x - streamX(z)) * 0.94;
-// Bank paths stop cleanly AT the left & right bridge ramps so dirt NEVER paints over the arch river!
-const LEFT_BANK_PATH = [[-25.0, 2.5], [-16.0, 1.5], [-9.05, 0.72]];
-const RIGHT_BANK_PATH = [[2.95, 0.68], [12.5, -0.1], [25.0, -1.5]];
-
-function makeOrigamiBoat(H, col = '#fffdf7', sailCol = '#fce8ee', sc = 0.56) {
-  const { THREE, paper } = H, g = new THREE.Group();
-  const hullPts = [[-0.85 * sc, 0.28 * sc], [-0.52 * sc, 0], [0.52 * sc, 0], [0.85 * sc, 0.28 * sc]];
-  for (const zOff of [-0.14 * sc, 0.14 * sc]) {
-    const h = makeCard(hullPts, { paper, thickness: 0.02, edgeWidth: 0.025, seed: 511, back: 'mirror', folds: ['bottom'], paint: (P) => { P.fill(col); P.felt(0.26); } });
-    h.position.z = zOff; h.rotation.x = zOff > 0 ? 0.22 : -0.22; g.add(h);
-  }
-  g.add(makeCard([[-0.38 * sc, 0.12 * sc], [0.38 * sc, 0.12 * sc], [0, 0.68 * sc]], {
-    paper, thickness: 0.02, edgeWidth: 0.025, seed: 512, back: 'mirror', folds: ['bottom'], paint: (P) => { P.fill(sailCol); P.felt(0.26); },
-  }));
-  return g;
-}
-
-function buildMoonBridge(H) {
-  const { THREE, paper } = H, g = new THREE.Group();
-  const hs = BRIDGE.span / 2, hw = BRIDGE.width / 2, Hc = BRIDGE.crownH;
-  const deckY = (u) => Math.max(0, Hc * (1 - (u / hs) * (u / hs)));
-  const slopeAt = (u) => (-2 * Hc * u) / (hs * hs);
-  const archW = hs * 0.62, archH = Hc * 0.74;
-  const wood = '#b57840', woodDark = '#7d4d25';
-
-  const vaultPts = [[-hs * 1.02, 0], [-archW, 0]];
-  for (let i = 1; i < 24; i++) { const a = Math.PI - (Math.PI * i) / 24; vaultPts.push([Math.cos(a) * archW, Math.sin(a) * archH]); }
-  vaultPts.push([archW, 0], [hs * 1.02, 0]);
-  for (let i = 32; i >= 0; i--) { const u = -hs * 1.02 + (2 * hs * 1.02 * i) / 32; vaultPts.push([u, deckY(u) + 0.02]); }
-  const vaultGeo = new THREE.ExtrudeGeometry(new THREE.Shape(vaultPts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: BRIDGE.width, bevelEnabled: false, curveSegments: 1 });
-  vaultGeo.translate(0, 0, -hw);
-  const vaultMap = paper.map.clone(); vaultMap.repeat.set(3, 3); vaultMap.needsUpdate = true;
-  const vaultMesh = new THREE.Mesh(vaultGeo, paperMaterial({ color: woodDark, map: vaultMap }));
-  vaultMesh.castShadow = vaultMesh.receiveShadow = true; g.add(vaultMesh);
-
-  const nPlanks = 21, segSpan = BRIDGE.span / nPlanks;
-  for (let i = 0; i < nPlanks; i++) {
-    const u = -hs + (i + 0.5) * segSpan, y = deckY(u), ang = Math.atan(slopeAt(u));
-    const pHalf = ((segSpan / Math.cos(ang)) * 1.08) * 0.5;
-    const col = i % 2 === 0 ? wood : P2.shade(wood, -0.07);
-    const card = makeCard([[-pHalf, -hw], [pHalf, -hw], [pHalf, hw], [-pHalf, hw]], {
-      paper, thickness: 0.075, edgeWidth: 0.04, seed: 210 + i, back: 'kraft', folds: [],
-      paint: (P) => { P.gradient(P2.shade(col, 0.08), P2.shade(col, -0.10), 0.4); P.felt(0.42); },
-    });
-    card.rotation.x = -Math.PI / 2;
-    const piv = new THREE.Group(); piv.position.set(u, y + 0.055, 0); piv.rotation.z = ang; piv.add(card); g.add(piv);
-  }
-
-  const railH = 0.32;
-  for (const [sg, zSign] of [[1, 1], [-1, -1]]) {
-    const pts = [[-hs * 1.04, 0], [-archW, 0]];
-    for (let i = 1; i < 24; i++) { const a = Math.PI - (Math.PI * i) / 24; pts.push([Math.cos(a) * archW, Math.sin(a) * archH]); }
-    pts.push([archW, 0], [hs * 1.04, 0]);
-    for (let i = 32; i >= 0; i--) { const u = -hs * 1.04 + (2 * hs * 1.04 * i) / 32; pts.push([u, deckY(u) + railH * (Math.abs(u) > hs ? 0.80 : 1)]); }
-    const sideCard = makeCard(pts, {
-      paper, thickness: 0.075, edgeWidth: 0.05, seed: sg > 0 ? 241 : 242, back: 'mirror', folds: ['bottom'],
-      paint: (P) => { P.gradient(P2.shade(wood, 0.10), P2.shade(wood, -0.15), 0.5); P.felt(0.42); P.innerShade('#5e3818', { alpha: 0.24, blurPx: 8 }); },
-    });
-    sideCard.position.set(0, 0, zSign * (hw + 0.038)); g.add(sideCard);
-    for (const postU of [-hs * 0.96, -hs * 0.48, 0, hs * 0.48, hs * 0.96]) {
-      const post = makeCard(P2.shape.roundedRect(0.22, railH + 0.22, 0.04), {
-        paper, thickness: 0.065, edgeWidth: 0.04, seed: 260, back: 'mirror', folds: ['bottom'],
-        paint: (P) => { P.fill(P2.shade(wood, 0.15)); P.felt(0.35); },
-      });
-      post.position.set(postU, deckY(postU), zSign * (hw + 0.06)); g.add(post);
-    }
-  }
-  return { group: g, deckY };
-}
+const LEFT_BANK_PATH = SPRING_BANK_PATHS.left;
+const RIGHT_BANK_PATH = SPRING_BANK_PATHS.right;
 
 export async function buildPlaySpring(H, core, { onBurst, audio, haptics }) {
-  const V = '?v=49';
   const [sisStand, sisWatch, sisWave, sisWait, broAim, broFlick, broThrow, broPass, imgTulip, imgMag, imgBoat] = await Promise.all([
-    core.loadImage(`./assets/poses/sis_quiet_stand.webp${V}`),
-    core.loadImage(`./assets/poses/sis_watch.webp${V}`),
-    core.loadImage(`./assets/poses/sis_wave.webp${V}`),
-    core.loadImage(`./assets/poses/sis_quiet_wait.webp${V}`),
-    core.loadImage(`./assets/poses/bro_cool_aim.webp${V}`),
-    core.loadImage(`./assets/poses/bro_cool_flick.webp${V}`),
-    core.loadImage(`./assets/poses/bro_throw.webp${V}`),
-    core.loadImage(`./assets/poses/bro_cool_pass.webp${V}`),
-    core.loadImage(`./assets/props/spring_tulip_tree.webp${V}`),
-    core.loadImage(`./assets/props/spring_magnolia_tree.webp${V}`),
-    core.loadImage(`./assets/props/spring_cloud_sailboat.webp${V}`),
+    core.loadImage('./assets/poses/sis_quiet_stand.webp'),
+    core.loadImage('./assets/poses/sis_watch.webp'),
+    core.loadImage('./assets/poses/sis_wave.webp'),
+    core.loadImage('./assets/poses/sis_quiet_wait.webp'),
+    core.loadImage('./assets/poses/bro_cool_aim.webp'),
+    core.loadImage('./assets/poses/bro_cool_flick.webp'),
+    core.loadImage('./assets/poses/bro_throw.webp'),
+    core.loadImage('./assets/poses/bro_cool_pass.webp'),
+    core.loadImage('./assets/props/spring_tulip_tree.webp'),
+    core.loadImage('./assets/props/spring_magnolia_tree.webp'),
+    core.loadImage('./assets/props/spring_cloud_sailboat.webp'),
   ]);
 
   const { THREE } = H;
@@ -128,7 +62,7 @@ export async function buildPlaySpring(H, core, { onBurst, audio, haptics }) {
     drifts((x, y) => { g.fillStyle = rnd() < 0.5 ? '#f4c438' : '#e86834'; g.beginPath(); g.arc(x, y, 1.9, 0, Math.PI * 2); g.fill(); }, { n: 4200 });
   }));
 
-  const moonBridge = buildMoonBridge(H);
+  const moonBridge = buildMoonBridge(H, { detailedArch: false, plankOverlap: 1.08, plankThickness: 0.075, plankYOff: 0.055, postW: 0.22 });
   addSp(H.popup(null, null, { node: moonBridge.group, height: 2.5, x: BRIDGE.x, z: BRIDGE.z, level: true }), false);
 
   // Set bridge plank elevation ON inner `root.position.y` (NOT `pop.group.position.y`, which `h.reset(1)` resets to `0.02`!)

@@ -4,6 +4,7 @@ import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, layeredCard, imageCard } from 'papercraft/lib/paperkit-3d.js';
 import { ACT_STRIDE_X } from './seasons_core.js';
 import { createHeroPaperPlane } from './paper_plane_trail.js';
+import { makeStarPts } from './stage_primitives.js';
 
 export const PLANE_LAUNCH_T = 1.15;
 export const PLANE_STAR_T   = 31.40; // Exact crystal wind-chime beat (`26.30 + 5.10`)
@@ -124,23 +125,13 @@ export function createWorldPaperPlane(H) {
   return { rig, update, reset: () => rig.hide() };
 }
 
-function makeStarPts(rOut, rIn = rOut * 0.45) {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 === 0 ? rOut : rIn;
-    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-  }
-  return pts;
-}
-
 export async function buildPanoramaBridges(H, core) {
-  const V = '?v=39';
   const [imgMag, imgCloudBoat, imgCoral, imgGinkgoTree, imgGinkgoLeaf] = await Promise.all([
-    core.loadImage(`./assets/props/spring_magnolia_tree.png${V}`),
-    core.loadImage(`./assets/props/spring_cloud_sailboat.png${V}`),
-    core.loadImage(`./assets/props/summer_coral.png${V}`),
-    core.loadImage(`./assets/props/autumn_ginkgo_tree.png${V}`),
-    core.loadImage(`./assets/props/autumn_ginkgo_leaf.png${V}`),
+    core.loadImage('./assets/props/spring_magnolia_tree.png'),
+    core.loadImage('./assets/props/spring_cloud_sailboat.png'),
+    core.loadImage('./assets/props/summer_coral.png'),
+    core.loadImage('./assets/props/autumn_ginkgo_tree.png'),
+    core.loadImage('./assets/props/autumn_ginkgo_leaf.png'),
   ]);
 
   const root = new H.THREE.Group();
