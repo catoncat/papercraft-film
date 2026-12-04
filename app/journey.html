@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>折纸里的童年长路 · 四季星愿</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe4bc; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #seasons-loading {
+    position: fixed; inset: 0; z-index: 50; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: radial-gradient(circle at 50% 45%, #fbf5e6 0%, #efe5cb 100%);
+    color: #3f2a17; font-family: "Songti SC", "STSong", "PingFang SC", serif;
+  }
+  #seasons-loading .sl-title { font-size: clamp(20px, 2.2vw, 30px); font-weight: 600; letter-spacing: 0.10em; }
+  #seasons-loading .sl-sub { font-size: 13.5px; color: #7a5a38; letter-spacing: 0.14em; }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js", "papercraft/": "./" } }</script>
+</head>
+<body>
+<div id="seasons-loading" aria-live="polite">
+  <div class="sl-title">折纸里的童年长路 · 四季星愿</div>
+  <div class="sl-sub">棉纸画卷展开中…</div>
+</div>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const raw = q.get('act');
+  const loader = document.getElementById('seasons-loading');
+  if ((raw && raw !== '4seasons') || q.has('capture')) loader?.remove();
+  try {
+    if (!raw || raw === '4seasons') {
+      document.body.style.background = '#dfe4bc';
+      document.title = '折纸里的童年长路 · 四季星愿';
+      await import('./journey_4seasons.js');
+    } else if (raw === '1') {
+      document.body.style.background = '#dfe4bc';
+      document.title = '折纸里的童年长路 · 第一幕';
+      await import('./journey_act1_2.js?v=26');
+    } else if (raw === '2') {
+      document.body.style.background = '#d5e0ae';
+      document.title = '折纸里的童年长路 · 第二幕';
+      await import('./journey_act2.js?v=26');
+    } else {
+      document.body.style.background = '#dbe2b5';
+      document.title = raw === '12_onetake' ? '折纸里的童年长路 · 连播二(树影长镜)' : '折纸里的童年长路 · 连播一(折页翻书)';
+      await import('./journey_12_combo.js?v=27');
+    }
+  } finally {
+    document.getElementById('seasons-loading')?.remove();
+  }
+</script>
+</body>
+</html>

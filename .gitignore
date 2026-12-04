@@ -1,0 +1,20 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# Local personalized cast / dedication override (copy from app/seasons/cast.local.example.json)
+app/seasons/cast.local.json
+
+# Reproducible exported MP4 deliverables (rebuild via scripts/build_papercraft_mp4.py)
+exports/*.mp4
+
+# Generated E2E verification captures (may contain personalized names from cast.local.json)
+app/frames/verify_4seasons/
+app/frames/verify_play/
+
+# Private client & real-person reference materials (kept locally only, never committed)
+context/photos/
+context/identity/
+context/client/
+context/character_locked/
+context/outfit_locked/
