@@ -9,6 +9,56 @@ export const F_SHARP_PENTATONIC = [78, 80, 82, 85, 87, 90, 94, 97, 102];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
 
+// Bake a sample-accurate equal-power crossfaded loop buffer so BGM plays cleanly from bar 1
+// and loops forever without end-of-track silence or re-attack seam clicks.
+function buildSeamlessBgmBuffer(ctx, rawBuf, targetFadeSec = 3.6) {
+  const sr = rawBuf.sampleRate;
+  const chCount = rawBuf.numberOfChannels;
+  const total = rawBuf.length;
+  if (total < sr * 8) return { buffer: rawBuf, loopStart: 0 };
+
+  const ch0 = rawBuf.getChannelData(0);
+  const ch1 = chCount > 1 ? rawBuf.getChannelData(1) : ch0;
+  const win = Math.max(1, Math.round(0.05 * sr));
+  const winRms = (start) => {
+    let sum = 0;
+    const end = Math.min(total, start + win);
+    for (let i = start; i < end; i++) {
+      const m = 0.5 * (Math.abs(ch0[i]) + Math.abs(ch1[i]));
+      sum += m * m;
+    }
+    return Math.sqrt(sum / Math.max(1, end - start));
+  };
+
+  let headIdx = 0;
+  for (let i = 0; i + win < total; i += win) {
+    if (winRms(i) > 0.008) { headIdx = Math.max(0, i - Math.round(0.025 * sr)); break; }
+  }
+  let tailIdx = total;
+  for (let i = total - win; i > headIdx + sr * 8; i -= win) {
+    if (winRms(i) > 0.015) { tailIdx = Math.min(total, i + win + Math.round(0.14 * sr)); break; }
+  }
+
+  const len = tailIdx - headIdx;
+  const fadeN = Math.min(Math.round(targetFadeSec * sr), Math.floor(len * 0.25));
+  if (fadeN < sr * 0.5) return { buffer: rawBuf, loopStart: 0 };
+
+  const out = ctx.createBuffer(chCount, len, sr);
+  for (let c = 0; c < chCount; c++) {
+    const src = rawBuf.getChannelData(c);
+    const dst = out.getChannelData(c);
+    const bodyEnd = len - fadeN;
+    for (let i = 0; i < bodyEnd; i++) dst[i] = src[headIdx + i];
+    for (let i = 0; i < fadeN; i++) {
+      const u = i / fadeN;
+      const fo = Math.cos(u * Math.PI * 0.5);
+      const fi = Math.sin(u * Math.PI * 0.5);
+      dst[bodyEnd + i] = src[tailIdx - fadeN + i] * fo + src[headIdx + i] * fi;
+    }
+  }
+  return { buffer: out, loopStart: fadeN / sr };
+}
+
 function buildCrystalBuffer(ctx, midi, dur = 1.65) {
   const sr = ctx.sampleRate;
   const f0 = midiToHz(midi);
@@ -57,7 +107,7 @@ function buildOceanLoopBuffer(ctx, dur = 4.2) {
 
 export function createPlayAudio() {
   let ctx = null, master = null, muted = false;
-  let bgmStarted = false, bgmSource = null, bgmBuffer = null, bgmLoading = false, bgmRawPromise = null;
+  let bgmStarted = false, bgmSource = null, bgmBuffer = null, bgmLoopStart = 0, bgmLoading = false, bgmRawPromise = null;
   const chimeCache = new Map();
   let oceanCache = null;
   let conchNode = null, conchGain = null;
@@ -101,17 +151,22 @@ export function createPlayAudio() {
       if (!bgmBuffer) {
         const raw = await preloadBgm();
         if (!raw) return;
-        bgmBuffer = await ctx.decodeAudioData(raw.slice(0));
+        const decoded = await ctx.decodeAudioData(raw.slice(0));
+        const seamless = buildSeamlessBgmBuffer(ctx, decoded, 3.6);
+        bgmBuffer = seamless.buffer;
+        bgmLoopStart = seamless.loopStart;
       }
       if (!bgmStarted && ctx && master) {
         bgmSource = ctx.createBufferSource();
         bgmSource.buffer = bgmBuffer;
         bgmSource.loop = true;
+        bgmSource.loopStart = bgmLoopStart;
+        bgmSource.loopEnd = bgmBuffer.duration;
         const bgGain = ctx.createGain();
         bgGain.gain.setValueAtTime(0.001, ctx.currentTime);
-        bgGain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 1.4);
+        bgGain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 0.85);
         bgmSource.connect(bgGain); bgGain.connect(master);
-        bgmSource.start();
+        bgmSource.start(0, 0);
         bgmStarted = true;
       }
     } catch { /* ignore headless/offline decode */ } finally { bgmLoading = false; }

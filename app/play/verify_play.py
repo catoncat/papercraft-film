@@ -35,6 +35,7 @@ OWNED_CODE_FILES = [
     PLAY_DIR / "play_act_winter.js",
     PLAY_DIR / "play_flight.js",
     PLAY_DIR / "play_toybox.js",
+    PLAY_DIR / "play_hints.js",
     PLAY_DIR / "verify_play.py",
 ]
 

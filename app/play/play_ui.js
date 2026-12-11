@@ -43,6 +43,7 @@ export function createPlayUI(callbacks = {}) {
   const elStarsNum = $('stars-num');
   const elActionBtn = $('btn-action-top');
   const elActionIco = $('ico-action-top');
+  const elCamViewBtn = $('btn-cam-view');
   const elPostcardTop = $('btn-postcard-top');
   const elMuteBtn = $('btn-mute');
   const elSoundIco = $('ico-sound');
@@ -53,6 +54,7 @@ export function createPlayUI(callbacks = {}) {
   const elFlickPath = $('flick-path');
   const elFlickHead = $('flick-head');
   const elFlickCue = $('flick-cue');
+  const elWhisper = $('hint-whisper');
   const elToast = $('toast-pill');
   const elPauseOverlay = $('pause-overlay');
   const elPauseCard = elPauseOverlay?.querySelector('.pause-card');
@@ -89,6 +91,7 @@ export function createPlayUI(callbacks = {}) {
   $('btn-enter-toybox').addEventListener('click', () => callbacks.onEnterToybox?.());
   elSavePostcard.addEventListener('click', () => callbacks.onSavePostcard?.());
   elPostcardTop?.addEventListener('click', () => callbacks.onSavePostcard?.());
+  elCamViewBtn?.addEventListener('click', () => callbacks.onCycleCamView?.());
 
   // Safe Pause Sheet buttons (prevents accidental flight progress loss!)
   $('btn-resume-flight').addEventListener('click', () => callbacks.onResumeFlight?.());
@@ -106,6 +109,8 @@ export function createPlayUI(callbacks = {}) {
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && (currentMode === 'flying' || currentMode === 'aim')) {
       callbacks.onTogglePause?.();
+    } else if (e.code === 'KeyV' && (currentMode === 'flying' || currentMode === 'aim')) {
+      callbacks.onCycleCamView?.();
     }
   });
 
@@ -130,7 +135,12 @@ export function createPlayUI(callbacks = {}) {
     elStarsTag.style.display = (mode === 'aim' || mode === 'flying') ? 'inline-flex' : 'none';
     elFlickCue.classList.toggle('visible', mode === 'aim');
     if (mode !== 'aim') elFlickSvg.style.display = 'none';
+    if (elCamViewBtn) elCamViewBtn.style.display = (mode === 'aim' || mode === 'flying') ? 'inline-flex' : 'none';
     if (elPostcardTop) elPostcardTop.style.display = mode === 'toybox' ? 'inline-flex' : 'none';
+    if (elWhisper) {
+      elWhisper.classList.toggle('explore', mode === 'toybox');
+      if (mode === 'cover' || mode === 'finale' || mode === 'aim') elWhisper.classList.remove('visible');
+    }
     elDed.style.display = mode === 'finale' ? 'block' : 'none';
     elFinale.classList.toggle('visible', mode === 'finale');
     elToyDock.classList.toggle('visible', mode === 'toybox');
@@ -143,7 +153,7 @@ export function createPlayUI(callbacks = {}) {
 
   const setSeason = (seasonId) => {
     const st = SEASON_STYLE[seasonId] || SEASON_STYLE.spring;
-    [elStarsTag, elFlickCue, elPauseCard, elPostcardTop, elActionBtn, elMuteBtn, elToyDock, elToast].forEach((el) => el?.classList.toggle('dark', st.dark));
+    [elStarsTag, elFlickCue, elWhisper, elPauseCard, elCamViewBtn, elPostcardTop, elActionBtn, elMuteBtn, elToyDock, elToast].forEach((el) => el?.classList.toggle('dark', st.dark));
     elToyDock.querySelectorAll('.season-dot[data-season]').forEach((b) => {
       b.classList.toggle('active', b.dataset.season === seasonId);
     });
@@ -230,6 +240,16 @@ export function createPlayUI(callbacks = {}) {
     return cv.toDataURL('image/png');
   };
 
+  let whisperTimer = null;
+  const setWhisper = (msg, { autoHideMs = 0 } = {}) => {
+    if (!elWhisper) return;
+    clearTimeout(whisperTimer);
+    if (!msg) { elWhisper.classList.remove('visible'); return; }
+    elWhisper.textContent = msg;
+    elWhisper.classList.add('visible');
+    if (autoHideMs > 0) whisperTimer = setTimeout(() => elWhisper.classList.remove('visible'), autoHideMs);
+  };
+
   let toastTimer = null;
   const showToast = (msg) => {
     if (!elToast) return;
@@ -248,7 +268,8 @@ export function createPlayUI(callbacks = {}) {
 
   return {
     setMode, setPaused, setSeason, setStars, updateFlickStroke, updateSkyPoem,
-    renderPostcardDataUrl, setLoadProgress, hideLoading,
+    renderPostcardDataUrl, setLoadProgress, hideLoading, setWhisper, showToast,
+    isTouch: () => isTouch,
     isPortrait: () => false,
     isRotated: isStageRotated,
     getActivePoemText: () => (elSkyPoem.style.display === 'none' ? '' : elSkyPoem.textContent.trim()),

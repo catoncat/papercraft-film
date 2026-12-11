@@ -11,8 +11,15 @@ import { buildPlayWorld } from './play_world.js';
 import { smootherstep, syncStageLayout, isStageRotated, getStageSize } from './play_world_helpers.js';
 import { createFlightController } from './play_flight.js';
 import { createToyboxController } from './play_toybox.js';
+import { createPlayHints } from './play_hints.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const FLIGHT_CAM_PRESETS = [
+  { id: '3d',      name: '立体视角', azim: -0.22, pitch: 2.0,  dist: -1.4, leadX: 3.8 },
+  { id: 'chase',   name: '贴身追飞', azim: -0.34, pitch: -2.0, dist: -4.2, leadX: 4.5 },
+  { id: 'diorama', name: '立体俯瞰', azim: 0.16,  pitch: 8.5,  dist: 2.6,  leadX: 2.8 },
+];
 
 syncStageLayout();
 const stageCanvasHost = document.getElementById('stage-canvas') || document.body;
@@ -46,9 +53,16 @@ const H = createHarness({
 
 const haptics = createPlayHaptics();
 const audio = createPlayAudio();
-let flight = null, toybox = null, world = null, paused = true, worldReady = false;
+let flight = null, toybox = null, world = null, hints = null, paused = true, worldReady = false;
+let flightCamIdx = 0, flightGyroYaw = 0, flightGyroPitch = 0, lastExploreSeason = null;
 
-const camPosState = { x: -0.45, y: 3.75, z: 0.70, dist: 27.4, pitchDeg: 14.5, azim: 0.01 };
+window.addEventListener('deviceorientation', (e) => {
+  if (e.beta == null || e.gamma == null) return;
+  flightGyroYaw = clamp((e.beta / 45) * 0.06, -0.08, 0.08);
+  flightGyroPitch = clamp(((e.gamma + 45) / 45) * 1.4, -2.0, 2.0);
+});
+
+const camPosState = { x: -0.45, y: 3.75, z: 0.70, dist: 27.4, pitchDeg: 14.5, azim: 0.08 };
 
 const SEASON_LABELS = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
 const exportPostcard = () => {
@@ -70,6 +84,14 @@ const setPausedState = (next) => {
   ui.setPaused(paused);
 };
 
+const cycleCamView = () => {
+  flightCamIdx = (flightCamIdx + 1) % FLIGHT_CAM_PRESETS.length;
+  flight?.resetCamOffset?.();
+  haptics.tap();
+  ui.showToast(`3D 视角 · ${FLIGHT_CAM_PRESETS[flightCamIdx].name}`);
+  return FLIGHT_CAM_PRESETS[flightCamIdx].id;
+};
+
 const ui = createPlayUI({
   onStartFlight: () => { audio.unlock(); haptics.tap(); setPausedState(false); toybox?.leave(); flight?.enterAim(); },
   onReplayFlight: () => { audio.unlock(); haptics.tap(); setPausedState(false); toybox?.leave(); flight?.enterAim(); },
@@ -79,11 +101,13 @@ const ui = createPlayUI({
   onEnterToybox: () => {
     audio.unlock(); haptics.tap(); setPausedState(false);
     const curSeason = flight?.state.mode === 'finale' ? 'winter' : world.getSeasonAtX(camPosState.x);
+    lastExploreSeason = null;
     flight?.setExternalMode('toybox');
     toybox?.enter(curSeason);
   },
   onSelectSeason: (seasonId) => toybox?.jumpToSeason(seasonId),
   onToggleMute: () => { haptics.tap(); return audio.toggleMute(); },
+  onCycleCamView: cycleCamView,
   onBarrelRoll: () => { if (!paused) flight?.triggerBarrelRoll(); },
   onSavePostcard: exportPostcard,
 });
@@ -94,8 +118,28 @@ world = await buildPlayWorld(H, {
   getFlightMode: () => flight?.state.mode || 'cover',
   onProgress: (ratio, label) => ui.setLoadProgress(ratio, label),
 });
-flight = createFlightController(H, world, audio, ui, haptics, {});
-toybox = createToyboxController(H, world, audio, ui, haptics);
+hints = createPlayHints(H, world.interactables);
+flight = createFlightController(H, world, audio, ui, haptics, {
+  onLaunch: () => {
+    const tip = ui.isTouch()
+      ? '上下轻滑控高 · 轻点桶滚加速 · 双指或右上可调 3D 视角'
+      : '上下拖动/W·S 控高 · 单击/空格桶滚 · 滚轮/右键/V 换 3D 视角';
+    ui.setWhisper(tip, { autoHideMs: 4800 });
+  },
+});
+toybox = createToyboxController(H, world, audio, ui, haptics, {
+  onSeasonChange: (sid) => {
+    if (sid !== lastExploreSeason) {
+      lastExploreSeason = sid;
+      ui.setWhisper(hints.getSeasonWhisper(sid));
+    }
+  },
+  onDiscover: (hit) => {
+    const msg = hints.markDiscovered(hit);
+    if (msg) ui.showToast(msg);
+    if (lastExploreSeason) ui.setWhisper(hints.getSeasonWhisper(lastExploreSeason));
+  },
+});
 
 H.onStep((t, dt) => {
   if (paused) return;
@@ -103,13 +147,18 @@ H.onStep((t, dt) => {
   toybox.update(dt);
 
   const mode = flight.state.mode;
-  let wantX = 0.35, wantY = 3.75, wantZ = 0.70, wantDist = 27.6, wantPitch = 14.2, wantAzim = 0.01;
+  const preset = FLIGHT_CAM_PRESETS[flightCamIdx];
+  const off = flight.state.camOffset;
+  let wantX = 0.35, wantY = 3.75, wantZ = 0.70, wantDist = 27.6, wantPitch = 14.2, wantAzim = 0.08;
 
   if (mode === 'cover') {
     wantX = -0.45 + Math.sin(t * 0.35) * 0.85;
-    wantY = 3.65; wantDist = 27.4; wantPitch = 14.8; wantAzim = Math.sin(t * 0.28) * 0.03;
+    wantY = 3.65; wantDist = 27.2; wantPitch = 14.8; wantAzim = Math.sin(t * 0.28) * 0.10;
   } else if (mode === 'aim') {
-    wantX = 0.25; wantY = 4.02; wantDist = 27.0; wantPitch = 13.8; wantAzim = 0.015;
+    wantX = 0.25; wantY = 4.02;
+    wantDist = clamp(26.6 - flight.state.aimPull * 2.2 + off.dist, 17.5, 35.0);
+    wantPitch = clamp(14.2 + off.pitch + flightGyroPitch, 7.5, 26.0);
+    wantAzim = clamp(0.14 + off.yaw + flightGyroYaw, -0.44, 0.44);
   } else if (mode === 'flying') {
     const px = flight.state.pos[0];
     const diveZoom = clamp(-Math.sin(flight.state.pitch) * 2.2, -1.4, 2.0);
@@ -119,14 +168,15 @@ H.onStep((t, dt) => {
       const d = Math.abs(px - sx);
       if (d < 12) seamBreath = Math.max(seamBreath, smootherstep(1 - d / 12) * 2.5);
     }
-    wantX = clamp(px + 3.4, 0, 155.5);
+    const rollSweep = flight.state.rollTimer > 0 ? Math.sin(flight.state.rollTimer * 8) * 0.07 : 0;
+    wantX = clamp(px + preset.leadX, 0, 155.5);
     wantY = clamp(3.35 + (flight.state.pos[1] - 4.0) * 0.34, 3.0, 5.2);
-    wantDist = 26.2 - diveZoom + seamBreath + (flight.state.rollTimer > 0 ? 1.8 : 0);
-    wantPitch = 12.0 + clamp(flight.state.pitch * 3.5, -2.0, 2.5);
-    wantAzim = -0.012 + (flight.state.rollTimer > 0 ? Math.sin(flight.state.rollTimer * 8) * 0.025 : 0);
+    wantDist = clamp(26.2 + preset.dist - diveZoom + seamBreath + (flight.state.rollTimer > 0 ? 1.6 : 0) + off.dist, 17.0, 35.0);
+    wantPitch = clamp(12.2 + preset.pitch + clamp(flight.state.pitch * 3.8, -2.2, 2.8) + off.pitch + flightGyroPitch, 7.5, 26.0);
+    wantAzim = clamp(preset.azim + Math.sin(px * 0.055) * 0.04 + rollSweep + off.yaw + flightGyroYaw, -0.45, 0.45);
     ui.setSeason(world.getSeasonAtX(px));
   } else if (mode === 'finale') {
-    wantX = 155.6; wantY = 3.55; wantDist = 25.8; wantPitch = 12.8; wantAzim = Math.sin(t * 0.45) * 0.025;
+    wantX = 155.6; wantY = 3.55; wantDist = 25.6; wantPitch = 13.2; wantAzim = Math.sin(t * 0.42) * 0.16 + flightGyroYaw * 0.5;
   } else if (mode === 'toybox') {
     const tb = toybox.getCamState();
     const cf = world.summer.getConchFocus();
@@ -154,6 +204,7 @@ H.onStep((t, dt) => {
     aimPull: flight.state.aimPull,
     flightAge: flight.state.flightAge,
   });
+  hints?.update(t, world.getSeasonAtX(camPosState.x), mode === 'toybox');
 });
 
 let lastShadowX = NaN, lastShadowZ = NaN;
@@ -245,6 +296,8 @@ window.__playDebug = {
   get isRotated() { return isStageRotated(); },
   get stageSize() { return getStageSize(); },
   get perfTier() { return isMobilePerf ? 'mobile-smooth' : 'desktop-full'; },
+  get camPreset() { return FLIGHT_CAM_PRESETS[flightCamIdx].id; },
+  cycleCamView,
   get loadedSeasons() { return world.getLoadedSeasons(); },
   get toybox() { return toybox.getDebugInfo(); },
   warpFlight: (x, y = 5.2) => { world.prioritizeSeason(world.getSeasonAtX(x)); flight.debugWarpTo(x, y); camPosState.x = clamp(x + 3.0, 0, 155.5); },

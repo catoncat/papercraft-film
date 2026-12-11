@@ -122,29 +122,25 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
     birdsFired: false,
     finaleAge: 0,
     lastTailPos: [0, 0, 0],
+    camOffset: { yaw: 0, pitch: 0, dist: 0 },
   };
 
   const keys = new Set();
+  const activePtrs = new Map();
+  let orbitId = null, orbitLast = [0, 0];
+  let pinchStart = 0, pinchBaseDist = 0, pinchMid = [0, 0];
   const isUiTarget = (el) => el && el.closest && el.closest('button, a, #cover-overlay, #finale-card, #toybox-dock, #pause-overlay, #top-bar');
+  const resetCamOffset = () => { state.camOffset.yaw = 0; state.camOffset.pitch = 0; state.camOffset.dist = 0; };
 
   const resetState = () => {
     const o = world.getLaunchOrigin();
-    state.pos = [o[0], o[1], o[2]];
-    state.vel = [0, 0, 0];
-    state.pitch = 0.24;
-    state.targetPitch = 0.14;
-    state.planeScale = 0.36;
-    state.rollTimer = 0;
-    state.rollCooldown = 0;
-    state.flightAge = 0;
-    state.collected = 0;
-    state.flickActive = false;
-    state.flickPts = [];
-    state.aimPull = 0;
-    state.whaleFired = false;
-    state.summerPoseFired = false;
-    state.birdsFired = false;
-    state.finaleAge = 0;
+    Object.assign(state, {
+      pos: [o[0], o[1], o[2]], vel: [0, 0, 0], pitch: 0.24, targetPitch: 0.14, planeScale: 0.36,
+      rollTimer: 0, rollCooldown: 0, flightAge: 0, collected: 0, finaleAge: 0,
+      flickActive: false, flickPts: [], aimPull: 0, whaleFired: false, summerPoseFired: false, birdsFired: false,
+    });
+    resetCamOffset();
+    activePtrs.clear(); orbitId = null;
     rig.group.visible = false; // ZERO double-plane before release!
     ui.setStars(0, world.wishRings.total);
     ui.updateFlickStroke(false);
@@ -161,30 +157,24 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
   const launchPlane = (speedFactor = 0.78, angleRad = 0.28) => {
     if (state.mode !== 'aim') return;
     const o = world.getLaunchOrigin();
-    state.pos = [o[0], o[1], o[2]];
     // Natural paper-airplane glide angle (~9°..24°): never rockets vertically or dives into bridge!
     const ang = clamp(angleRad, 0.15, 0.42);
     const spd = 3.45 + clamp(speedFactor, 0.3, 1.0) * 1.15;
-    state.vel = [Math.cos(ang) * spd, Math.sin(ang) * spd, 0];
-    state.pitch = ang;
-    state.targetPitch = ang * 0.78;
-    state.planeScale = 0.40;
-    state.flightAge = 0;
-    state.flickActive = false;
-    state.flickPts = [];
-    state.aimPull = 0;
-    state.mode = 'flying';
+    Object.assign(state, {
+      pos: [o[0], o[1], o[2]], vel: [Math.cos(ang) * spd, Math.sin(ang) * spd, 0],
+      pitch: ang, targetPitch: ang * 0.78, planeScale: 0.40,
+      flightAge: 0, flickActive: false, flickPts: [], aimPull: 0, mode: 'flying',
+    });
 
     // Spawn 3D plane right at Brother's outstretched hand (`bro_throw.png`) with exact tail alignment!
-    rig.group.visible = true;
-    rig.plane.visible = true;
-    rig.ribbon.visible = true;
+    rig.group.visible = rig.plane.visible = rig.ribbon.visible = true;
     const tw = rig.computeTailWorld(state.pos, state.pitch, Math.PI / 2, 0, state.planeScale);
     rig.resetTrail(tw);
     state.lastTailPos = [tw.x, tw.y, tw.z];
 
     ui.updateFlickStroke(false);
     ui.setMode('flying');
+    callbacks.onLaunch?.();
     audio.unlock();
     audio.playLaunchSnap();
     haptics?.launch();
@@ -203,10 +193,31 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
   };
 
   const dom = H.renderer.domElement;
+  dom.addEventListener('contextmenu', (e) => { if (state.mode === 'flying' || state.mode === 'aim') e.preventDefault(); });
+  dom.addEventListener('wheel', (e) => {
+    if (state.mode !== 'flying' && state.mode !== 'aim') return;
+    e.preventDefault();
+    state.camOffset.dist = clamp(state.camOffset.dist + e.deltaY * 0.014, -6.5, 7.5);
+  }, { passive: false });
+
   const onPointerDown = (e) => {
     if (isUiTarget(e.target)) return;
+    if (state.mode !== 'aim' && state.mode !== 'flying') return;
     audio.unlock();
     const pt = viewportToStage(e.clientX, e.clientY);
+    activePtrs.set(e.pointerId, { x: pt.x, y: pt.y });
+    if (activePtrs.size === 2) {
+      const [a, b] = [...activePtrs.values()];
+      pinchStart = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      pinchBaseDist = state.camOffset.dist;
+      pinchMid = [(a.x + b.x) * 0.5, (a.y + b.y) * 0.5];
+      state.steerActive = false; state.flickActive = false; state.steerId = null; orbitId = null;
+      return;
+    }
+    if (e.button === 2 || e.shiftKey) {
+      orbitId = e.pointerId; orbitLast = [pt.x, pt.y];
+      return;
+    }
     if (state.mode === 'aim') {
       state.flickActive = true;
       state.steerId = e.pointerId;
@@ -224,8 +235,25 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
   };
 
   const onPointerMove = (e) => {
-    if (state.steerId !== null && e.pointerId !== state.steerId) return;
     const pt = viewportToStage(e.clientX, e.clientY);
+    if (activePtrs.has(e.pointerId)) activePtrs.set(e.pointerId, { x: pt.x, y: pt.y });
+    if (activePtrs.size === 2 && (state.mode === 'flying' || state.mode === 'aim')) {
+      const [a, b] = [...activePtrs.values()];
+      const curD = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      state.camOffset.dist = clamp(pinchBaseDist + (pinchStart / curD - 1) * 14, -6.5, 7.5);
+      const midX = (a.x + b.x) * 0.5, midY = (a.y + b.y) * 0.5;
+      state.camOffset.yaw = clamp(state.camOffset.yaw - (midX - pinchMid[0]) * 0.0038, -0.32, 0.42);
+      state.camOffset.pitch = clamp(state.camOffset.pitch + (midY - pinchMid[1]) * 0.065, -6.0, 12.0);
+      pinchMid = [midX, midY];
+      return;
+    }
+    if (orbitId !== null && e.pointerId === orbitId) {
+      state.camOffset.yaw = clamp(state.camOffset.yaw - (pt.x - orbitLast[0]) * 0.0042, -0.32, 0.42);
+      state.camOffset.pitch = clamp(state.camOffset.pitch + (pt.y - orbitLast[1]) * 0.075, -6.0, 12.0);
+      orbitLast = [pt.x, pt.y];
+      return;
+    }
+    if (state.steerId !== null && e.pointerId !== state.steerId) return;
     if (state.mode === 'aim' && state.flickActive) {
       const last = state.flickPts[state.flickPts.length - 1];
       if (!last || Math.hypot(pt.x - last[0], pt.y - last[1]) > 5) {
@@ -245,6 +273,8 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
   };
 
   const onPointerUp = (e) => {
+    activePtrs.delete(e.pointerId);
+    if (orbitId === e.pointerId) { orbitId = null; return; }
     if (state.steerId !== null && e.pointerId !== state.steerId) return;
     const pt = viewportToStage(e.clientX, e.clientY);
     if (state.mode === 'aim' && state.flickActive) {
@@ -271,7 +301,7 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
   window.addEventListener('pointercancel', onPointerUp);
 
   window.addEventListener('keydown', (e) => {
-    if (['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+    if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       keys.add(e.code);
       if (e.code === 'Space') {
         if (state.mode === 'aim') { e.preventDefault(); launchPlane(0.80, 0.32); }
@@ -293,6 +323,8 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
 
     if (keys.has('KeyW') || keys.has('ArrowUp')) state.targetPitch = clamp(state.targetPitch + dt * 1.45, -0.52, 0.54);
     if (keys.has('KeyS') || keys.has('ArrowDown')) state.targetPitch = clamp(state.targetPitch - dt * 1.45, -0.52, 0.54);
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) state.camOffset.yaw = clamp(state.camOffset.yaw - dt * 0.55, -0.32, 0.42);
+    if (keys.has('KeyD') || keys.has('ArrowRight')) state.camOffset.yaw = clamp(state.camOffset.yaw + dt * 0.55, -0.32, 0.42);
     if (!state.steerActive && !keys.size && state.flightAge > 0.55) {
       state.targetPitch += (0.02 - state.targetPitch) * (1 - Math.exp(-dt * 1.35));
     }
@@ -391,7 +423,7 @@ export function createFlightController(H, world, audio, ui, haptics, callbacks =
 
   resetState();
   return {
-    state, enterAim, launchPlane, triggerBarrelRoll, setExternalMode, update, debugWarpTo,
+    state, enterAim, launchPlane, triggerBarrelRoll, setExternalMode, update, debugWarpTo, resetCamOffset,
     isPlaneMeshVisible: () => rig.group.visible,
     setRigVisibleForPrewarm: (v) => {
       rig.group.visible = !!v;

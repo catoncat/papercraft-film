@@ -6,7 +6,7 @@ import { smootherstep, getStageSize, viewportToStage, stageToViewport } from './
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function createToyboxController(H, world, audio, ui, haptics) {
+export function createToyboxController(H, world, audio, ui, haptics, callbacks = {}) {
   let active = false;
   let camX = 0, targetX = 0, velX = 0;
   let camZ = 0.70, targetZ = 0.70;
@@ -40,6 +40,7 @@ export function createToyboxController(H, world, audio, ui, haptics) {
     pointers.clear(); primaryId = null; activeHoldItem = null;
     ui.setMode('toybox');
     ui.setSeason(initialSeason);
+    callbacks.onSeasonChange?.(initialSeason);
   };
 
   const releaseHold = () => {
@@ -67,6 +68,7 @@ export function createToyboxController(H, world, audio, ui, haptics) {
     };
     targetX = destX; targetZ = 0.70; targetDist = 26.6; targetYaw = 0; targetPitch = 13.0; velX = 0;
     ui.setSeason(seasonId);
+    callbacks.onSeasonChange?.(seasonId);
     audio.unlock();
     audio.playFlap({ size: 0.52, up: true, gain: 0.28, seed: 300 + seasonId.length });
     haptics?.tap();
@@ -167,6 +169,7 @@ export function createToyboxController(H, world, audio, ui, haptics) {
         activeHoldItem = holdHit;
         lastTriggered = holdHit.id; triggerCount++;
         holdHit.onHoldStart?.();
+        callbacks.onDiscover?.(holdHit);
       }
     }
   });
@@ -227,6 +230,7 @@ export function createToyboxController(H, world, audio, ui, haptics) {
       if (hit) {
         lastTriggered = hit.id; triggerCount++;
         hit.onTrigger?.();
+        callbacks.onDiscover?.(hit);
       }
     }
     panDrag = false;
@@ -265,7 +269,9 @@ export function createToyboxController(H, world, audio, ui, haptics) {
     camDist += (targetDist - camDist) * (1 - Math.exp(-dt * 9.5));
     camYaw += (clamp(targetYaw + gyroYaw, -0.50, 0.50) - camYaw) * (1 - Math.exp(-dt * 9.0));
     camPitch += (clamp(targetPitch + gyroPitch, 7.5, 26.0) - camPitch) * (1 - Math.exp(-dt * 9.0));
-    ui.setSeason(world.getSeasonAtX(camX));
+    const curSeason = world.getSeasonAtX(camX);
+    ui.setSeason(curSeason);
+    callbacks.onSeasonChange?.(curSeason);
   };
 
   const getScreenPointOf = (id) => {
