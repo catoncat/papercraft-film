@@ -135,7 +135,32 @@ function createSkyWindStreams(H) {
   return { update };
 }
 
+const PREFETCH_URLS = [
+  './assets/poses/sis_quiet_stand.webp', './assets/poses/sis_watch.webp',
+  './assets/poses/sis_wave.webp', './assets/poses/sis_quiet_wait.webp',
+  './assets/poses/bro_cool_aim.webp', './assets/poses/bro_cool_flick.webp',
+  './assets/poses/bro_throw.webp', './assets/poses/bro_cool_pass.webp',
+  './assets/props/spring_tulip_tree.webp', './assets/props/spring_magnolia_tree.webp',
+  './assets/props/spring_cloud_sailboat.webp',
+  './assets/poses/summer_bench_1_idle.webp', './assets/poses/summer_bench_2_listen.webp',
+  './assets/poses/summer_bench_3_share.webp', './assets/poses/summer_bench_4_laugh.webp',
+  './assets/props/summer_jellyfish_tree.webp', './assets/props/summer_coral.webp',
+  './assets/props/summer_conch.webp', './assets/props/summer_crescent_moon.webp',
+  './assets/props/summer_flying_fish.webp', './assets/props/summer_starfish.webp',
+  './assets/props/summer_whale.webp',
+  './assets/poses/autumn_1_watch.webp', './assets/poses/autumn_2_catch.webp',
+  './assets/poses/autumn_3_share.webp', './assets/poses/autumn_4_keep.webp',
+  './assets/props/autumn_ginkgo_tree.webp', './assets/props/autumn_rose_tree.webp',
+  './assets/props/autumn_ginkgo_leaf.webp', './assets/props/autumn_hot_air_balloon.webp',
+  './assets/poses/winter_1_arrive.webp', './assets/poses/winter_2_light_tree.webp',
+  './assets/poses/winter_3_wonder.webp', './assets/poses/winter_4_finale.webp',
+  './assets/props/winter_christmas_tree.webp', './assets/props/winter_gold_gear.webp',
+  './assets/props/winter_curtain_left.webp', './assets/props/winter_curtain_right.webp',
+];
+
 export async function buildPlayWorld(H, { audio, haptics, onProgress, isMobilePerf = false, getFlightMode } = {}) {
+  // Start fetching all 4-season WebP assets in Spring->Winter order immediately so network I/O overlaps with CPU stage build!
+  for (const url of PREFETCH_URLS) core.loadImage(url).catch(() => {});
   const bursts = createBurstPool(H, 104);
   const beyondCtrl = core.ensureBeyondGround(H, '#dfe4bc');
   const skyDome = createWatercolorSkyDome(H);
@@ -256,15 +281,17 @@ export async function buildPlayWorld(H, { audio, haptics, onProgress, isMobilePe
     enqueueWarmTextures(H.scene);
     const totalTex = texWarmQueue.length;
     let doneTex = 0;
-    const chunk = isMobilePerf ? 4 : 8;
+    const budgetMs = isMobilePerf ? 14 : 20;
     onWarm?.(0.78, '正在整理纸艺贴图');
     while (texWarmQueue.length) {
-      for (let i = 0; i < chunk && texWarmQueue.length; i++) {
+      const tStart = performance.now();
+      while (texWarmQueue.length) {
         H.renderer?.initTexture?.(texWarmQueue.shift());
         doneTex++;
+        if (performance.now() - tStart >= budgetMs) break;
       }
       onWarm?.(0.78 + (doneTex / Math.max(1, totalTex)) * 0.14, '正在整理纸艺贴图');
-      await nextFrame();
+      if (texWarmQueue.length) await nextFrame();
     }
 
     onWarm?.(0.94, '正在预热立体舞台');

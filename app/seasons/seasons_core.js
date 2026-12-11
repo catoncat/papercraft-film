@@ -369,7 +369,7 @@ const _imgCache = new Map();
 const _imgQueue = [];
 let _imgActive = 0;
 const _pumpImgQueue = () => {
-  while (_imgActive < 4 && _imgQueue.length) {
+  while (_imgActive < 10 && _imgQueue.length) {
     const run = _imgQueue.shift();
     _imgActive++;
     run().finally(() => { _imgActive--; _pumpImgQueue(); });

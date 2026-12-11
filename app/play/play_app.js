@@ -88,7 +88,6 @@ const ui = createPlayUI({
   onSavePostcard: exportPostcard,
 });
 
-audio.preloadBgm?.();
 ui.setLoadProgress(0.06, '正在折开春幕立体画卷');
 world = await buildPlayWorld(H, {
   audio, haptics, isMobilePerf,
@@ -215,6 +214,7 @@ ui.setMode('cover');
 ui.setSeason('spring');
 ui.setLoadProgress(1);
 ui.hideLoading();
+setTimeout(() => audio.preloadBgm?.(), 120);
 
 window.__playDebug = {
   get ready() { return worldReady && !!window.__papercraft?.ready; },
