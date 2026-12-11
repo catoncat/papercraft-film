@@ -4,8 +4,9 @@
 Produces a clean, cache-busted, zero-404 static web bundle ready for Cloudflare Workers Assets,
 Cloudflare Pages, GitHub Pages, or Vercel:
   - Excludes non-runtime files (`frames/`, `*.py`, `*.md`, `cast.local.example.json`, `props_report.json`)
-  - Optionally copies `play.html` -> `index.html` (`--index play`, default) so `/film/` opens directly
+  - Optionally copies `play.html` -> `index.html` (`--index play`, default) so the site root opens directly
   - Injects a single uniform cache-busting query (`?v=<tag>`) across HTML/importmap/JS/assets
+  - Optionally rewrites Open Graph / Twitter image meta URLs to absolute URLs via `--site-url`
   - Writes a clean `seasons/cast.local.json` (`{}` by default, or custom names / `--no-names` / `--include-local-cast`)
     so pure static hosting NEVER logs a 404 on `cast.local.json`.
 """
@@ -30,6 +31,9 @@ EXCLUDED_NAMES = {".DS_Store", "cast.local.example.json", "cast.local.json", "pr
 # Matches relative JS/asset paths inside HTML & JS modules (avoids external URLs or query-already strings)
 ASSET_RE = re.compile(
     r"""(?P<q>['"`])(?P<path>(?:\./|\.\./)[^'"`\s?]+?\.(?:js|webp|png|jpg|jpeg|mp3|json))(?P=q)"""
+)
+SOCIAL_META_IMG_RE = re.compile(
+    r"""(<meta\s+(?:property="og:image"|name="twitter:image")\s+content=")\./([^"]+")"""
 )
 
 
@@ -78,12 +82,20 @@ def stamp_text(text: str, version: str) -> str:
     return ASSET_RE.sub(_repl, text)
 
 
+def rewrite_social_meta_urls(html: str, site_url: str | None) -> str:
+    if not site_url:
+        return html
+    origin = site_url.rstrip("/")
+    return SOCIAL_META_IMG_RE.sub(rf"\1{origin}/\2", html)
+
+
 def build_dist(
     out_dir: Path,
     *,
     index_mode: str = "play",
     mobile_only: bool = False,
     version: str | None = None,
+    site_url: str | None = None,
     cast_override: dict | None = None,
     include_local_cast: bool = False,
 ) -> dict:
@@ -103,7 +115,10 @@ def build_dist(
         dst.parent.mkdir(parents=True, exist_ok=True)
         # Stamp cache-busting query in authored HTML/JS (skip vendor three*.js)
         if rel.suffix.lower() in {".html", ".js"} and not rel.name.startswith("three."):
-            dst.write_text(stamp_text(src.read_text(encoding="utf-8"), ver), encoding="utf-8")
+            rendered = stamp_text(src.read_text(encoding="utf-8"), ver)
+            if rel.suffix.lower() == ".html":
+                rendered = rewrite_social_meta_urls(rendered, site_url)
+            dst.write_text(rendered, encoding="utf-8")
         else:
             shutil.copy2(src, dst)
         copied += 1
@@ -143,6 +158,7 @@ def main() -> int:
     ap.add_argument("--index", choices=["play", "journey", "none"], default="play", help="Entry copied to index.html")
     ap.add_argument("--mobile-only", action="store_true", help="Build ultra-slim interactive play-only WebP bundle")
     ap.add_argument("--version", default=None, help="Explicit cache-busting tag (default: git short SHA)")
+    ap.add_argument("--site-url", default=None, help="Public base URL for og:image / twitter:image meta tags")
     ap.add_argument("--include-local-cast", action="store_true", help="Bundle local app/seasons/cast.local.json")
     ap.add_argument("--sister", default=None, help="Bake custom sister name into dist cast.local.json")
     ap.add_argument("--brother", default=None, help="Bake custom brother name into dist cast.local.json")
@@ -164,6 +180,7 @@ def main() -> int:
         index_mode=args.index,
         mobile_only=args.mobile_only,
         version=args.version,
+        site_url=args.site_url,
         cast_override=cast_ov,
         include_local_cast=args.include_local_cast,
     )
