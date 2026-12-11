@@ -45,6 +45,7 @@ export function createPlayUI(callbacks = {}) {
   const elActionIco = $('ico-action-top');
   const elCamViewBtn = $('btn-cam-view');
   const elPostcardTop = $('btn-postcard-top');
+  const elFlightInvite = $('btn-flight-invite');
   const elMuteBtn = $('btn-mute');
   const elSoundIco = $('ico-sound');
   const elSkyPoem = $('sky-poem');
@@ -92,6 +93,7 @@ export function createPlayUI(callbacks = {}) {
   elSavePostcard.addEventListener('click', () => callbacks.onSavePostcard?.());
   elPostcardTop?.addEventListener('click', () => callbacks.onSavePostcard?.());
   elCamViewBtn?.addEventListener('click', () => callbacks.onCycleCamView?.());
+  elFlightInvite?.addEventListener('click', () => { hideFlightInvite(); callbacks.onReplayFlight?.(); });
 
   // Safe Pause Sheet buttons (prevents accidental flight progress loss!)
   $('btn-resume-flight').addEventListener('click', () => callbacks.onResumeFlight?.());
@@ -146,8 +148,10 @@ export function createPlayUI(callbacks = {}) {
     elToyDock.classList.toggle('visible', mode === 'toybox');
     const isExplore = mode === 'toybox' || mode === 'finale';
     elActionIco.innerHTML = isExplore ? SVG_PLANE : SVG_PAUSE;
+    elActionBtn.classList.toggle('play-pill', mode === 'toybox');
     elActionBtn.title = isExplore ? '放飞纸飞机' : '暂停';
     elActionBtn.style.display = mode === 'finale' ? 'none' : 'inline-flex';
+    if (mode !== 'toybox') hideFlightInvite();
     if (mode === 'cover' || mode === 'toybox' || mode === 'finale') elSkyPoem.style.display = 'none';
   };
 
@@ -240,6 +244,18 @@ export function createPlayUI(callbacks = {}) {
     return cv.toDataURL('image/png');
   };
 
+  let inviteTimer = null;
+  const hideFlightInvite = () => {
+    clearTimeout(inviteTimer);
+    elFlightInvite?.classList.remove('visible');
+  };
+  const showFlightInvite = (autoHideMs = 9500) => {
+    if (!elFlightInvite || currentMode !== 'toybox') return;
+    elFlightInvite.classList.add('visible');
+    clearTimeout(inviteTimer);
+    inviteTimer = setTimeout(() => elFlightInvite.classList.remove('visible'), autoHideMs);
+  };
+
   let whisperTimer = null;
   const setWhisper = (msg, { autoHideMs = 0 } = {}) => {
     if (!elWhisper) return;
@@ -268,7 +284,7 @@ export function createPlayUI(callbacks = {}) {
 
   return {
     setMode, setPaused, setSeason, setStars, updateFlickStroke, updateSkyPoem,
-    renderPostcardDataUrl, setLoadProgress, hideLoading, setWhisper, showToast,
+    renderPostcardDataUrl, setLoadProgress, hideLoading, setWhisper, showToast, showFlightInvite, hideFlightInvite,
     isTouch: () => isTouch,
     isPortrait: () => false,
     isRotated: isStageRotated,

@@ -83,31 +83,40 @@ function buildCrystalBuffer(ctx, midi, dur = 1.65) {
   return ab;
 }
 
-function buildOceanLoopBuffer(ctx, dur = 4.2) {
+function buildOceanLoopBuffer(ctx, dur = 5.2) {
   const sr = ctx.sampleRate;
   const len = Math.ceil(dur * sr);
   const ab = ctx.createBuffer(2, len, sr);
+  let peak = 1e-5;
   for (let ch = 0; ch < 2; ch++) {
     const out = ab.getChannelData(ch);
     const nz = noiseGen(7041 + ch * 113);
-    const lp1 = new Biquad('lp', 540, 0.72, sr);
-    const lp2 = new Biquad('lp', 880, 0.65, sr);
-    const hp = new Biquad('hp', 120, 0.70, sr);
+    const lp1 = new Biquad('lp', 740, 0.68, sr);
+    const lp2 = new Biquad('lp', 1320, 0.62, sr);
+    const hp = new Biquad('hp', 95, 0.70, sr);
     let pink = 0;
     for (let i = 0; i < len; i++) {
       const u = i / len;
-      const wave = 0.58 + 0.42 * Math.sin(u * Math.PI * 2 - 0.5 + ch * 0.45);
+      const swell = 0.56 + 0.44 * Math.sin(u * Math.PI * 2 - 0.5 + ch * 0.48);
+      const foam = 0.78 + 0.22 * Math.sin(u * Math.PI * 4 + 0.7 - ch * 0.6);
       const w = nz();
-      pink = 0.965 * pink + 0.035 * w;
-      out[i] = hp.run(lp2.run(lp1.run(pink * 2.5 + w * 0.22))) * wave * 0.48;
+      pink = 0.962 * pink + 0.038 * w;
+      const y = hp.run(lp2.run(lp1.run(pink * 2.6 + w * 0.30))) * swell * foam;
+      out[i] = y;
+      if (Math.abs(y) > peak) peak = Math.abs(y);
     }
+  }
+  const norm = 0.88 / peak;
+  for (let ch = 0; ch < 2; ch++) {
+    const out = ab.getChannelData(ch);
+    for (let i = 0; i < len; i++) out[i] *= norm;
   }
   return ab;
 }
 
 export function createPlayAudio() {
   let ctx = null, master = null, muted = false;
-  let bgmStarted = false, bgmSource = null, bgmBuffer = null, bgmLoopStart = 0, bgmLoading = false, bgmRawPromise = null;
+  let bgmStarted = false, bgmSource = null, bgmGain = null, bgmBuffer = null, bgmLoopStart = 0, bgmLoading = false, bgmRawPromise = null;
   const chimeCache = new Map();
   let oceanCache = null;
   let conchNode = null, conchGain = null;
@@ -162,10 +171,10 @@ export function createPlayAudio() {
         bgmSource.loop = true;
         bgmSource.loopStart = bgmLoopStart;
         bgmSource.loopEnd = bgmBuffer.duration;
-        const bgGain = ctx.createGain();
-        bgGain.gain.setValueAtTime(0.001, ctx.currentTime);
-        bgGain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 0.85);
-        bgmSource.connect(bgGain); bgGain.connect(master);
+        bgmGain = ctx.createGain();
+        bgmGain.gain.setValueAtTime(0.001, ctx.currentTime);
+        bgmGain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 0.85);
+        bgmSource.connect(bgmGain); bgmGain.connect(master);
         bgmSource.start(0, 0);
         bgmStarted = true;
       }
@@ -206,42 +215,50 @@ export function createPlayAudio() {
     src.start(ctx.currentTime + delay);
   };
 
-  // Continuous Hold-to-Listen Conch Ocean Surf (swells smoothly while finger holds conch, ebbs gently on release!)
+  // Continuous Hold-to-Listen Conch Ocean Surf (normalized rich surf + gentle BGM ducking for close-to-ear immersion!)
   const startConchHold = () => {
     if (muted || !ctx || ctx.state !== 'running' || conchNode) return;
-    if (!oceanCache) oceanCache = buildOceanLoopBuffer(ctx, 4.2);
+    if (!oceanCache) oceanCache = buildOceanLoopBuffer(ctx, 5.2);
     const src = ctx.createBufferSource();
     src.buffer = oceanCache; src.loop = true;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, ctx.currentTime);
-    g.gain.linearRampToValueAtTime(0.75, ctx.currentTime + 0.55);
+    g.gain.linearRampToValueAtTime(1.18, ctx.currentTime + 0.45);
     src.connect(g); g.connect(master);
     src.start();
     conchNode = src; conchGain = g;
+    if (bgmGain) {
+      bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+      bgmGain.gain.setTargetAtTime(0.10, ctx.currentTime, 0.22);
+    }
   };
 
   const stopConchHold = () => {
+    if (bgmGain && ctx) {
+      bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+      bgmGain.gain.setTargetAtTime(0.32, ctx.currentTime, 0.28);
+    }
     if (!conchNode || !conchGain || !ctx) return;
     const node = conchNode, g = conchGain;
     conchNode = null; conchGain = null;
     try {
       g.gain.cancelScheduledValues(ctx.currentTime);
       g.gain.setValueAtTime(Math.max(0.001, g.gain.value), ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-      node.stop(ctx.currentTime + 0.48);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+      node.stop(ctx.currentTime + 0.58);
     } catch { /* ignore */ }
   };
 
-  const playConchBurst = (gain = 0.55) => {
+  const playConchBurst = (gain = 0.88) => {
     if (muted || !ctx || ctx.state !== 'running') return;
-    if (!oceanCache) oceanCache = buildOceanLoopBuffer(ctx, 4.2);
+    if (!oceanCache) oceanCache = buildOceanLoopBuffer(ctx, 5.2);
     const src = ctx.createBufferSource(); src.buffer = oceanCache;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, ctx.currentTime);
-    g.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.4);
+    g.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.28);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.6);
     src.connect(g); g.connect(master);
-    src.start(); src.stop(ctx.currentTime + 2.5);
+    src.start(); src.stop(ctx.currentTime + 2.7);
   };
 
   const playLaunchSnap = () => {

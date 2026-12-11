@@ -138,7 +138,25 @@
     color: #ffefc2; box-shadow: 0 4px 14px rgba(4, 8, 28, 0.32);
   }
   .paper-seal:active { transform: scale(0.90); }
+  .paper-seal.play-pill, .paper-seal.play-pill.dark {
+    width: auto; padding: 0 13px 0 11px; border-radius: 999px; gap: 6px;
+    font-family: var(--serif); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: #3a2008;
+    background: linear-gradient(180deg, rgba(255, 234, 156, 0.92), rgba(240, 190, 66, 0.92));
+    border-color: rgba(255, 244, 202, 0.78); box-shadow: 0 4px 14px rgba(68, 42, 12, 0.20), inset 0 1px 0 rgba(255, 252, 232, 0.85);
+  }
+  #action-top-txt { display: none; white-space: nowrap; }
+  .paper-seal.play-pill #action-top-txt { display: inline; }
   #btn-postcard-top, #btn-cam-view { display: none; }
+  #btn-flight-invite {
+    position: absolute; right: max(16px, var(--sa-right)); bottom: max(18px, calc(var(--sa-bottom) + 8px)); z-index: 34;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 9px 15px 9px 13px; border-radius: 999px;
+    pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 0.4s ease, transform 0.4s ease;
+    font-family: var(--serif); font-size: 13px; font-weight: 600; letter-spacing: 0.07em; color: #3a2008;
+    background: linear-gradient(180deg, rgba(255, 236, 164, 0.94), rgba(242, 194, 72, 0.94));
+    border: 1px solid rgba(255, 246, 208, 0.82); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(56, 34, 12, 0.22);
+  }
+  #btn-flight-invite.visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  #btn-flight-invite:active { transform: scale(0.95); }
 
   #hint-whisper {
     position: absolute; bottom: max(14px, var(--sa-bottom)); left: 50%; transform: translateX(-50%);
@@ -316,6 +334,7 @@
       </button>
       <button id="btn-action-top" class="paper-seal" type="button" title="暂停" aria-label="暂停或放飞">
         <svg class="ico" id="ico-action-top" viewBox="0 0 24 24"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>
+        <span id="action-top-txt">放飞纸飞机</span>
       </button>
       <button id="btn-mute" class="paper-seal" type="button" title="声音开关" aria-label="开关声音">
         <svg class="ico" id="ico-sound" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
@@ -387,6 +406,11 @@
       <button id="btn-enter-toybox" class="fc-btn fc-gold" type="button">漫游四季</button>
     </div>
   </div>
+
+  <button id="btn-flight-invite" type="button" aria-label="去放飞纸飞机穿越四季">
+    <svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M21 3L3 11l7 2.5L21 3z"/><path d="M10 13.5V20l3.5-4"/></svg>
+    <span>试试放飞纸飞机，穿越四季</span>
+  </button>
 
   <div id="toybox-dock" role="tablist" aria-label="四季画卷">
     <button class="season-dot active" data-season="spring" type="button" title="春" aria-label="春">

@@ -123,7 +123,7 @@ export async function buildPlaySummer(H, core, { onBurst, audio, haptics }) {
   deepSeaHit.rotation.x = -Math.PI / 2; deepSeaHit.position.set(0, 0.15, -17.5); group.add(deepSeaHit);
   interactables.push({ id: 'summer_sea', season: 'summer', kind: 'whale', worldPos: [S_OFF - 4.0, 1.4, -14.5], hitObjects: [deepSeaHit, whaleCard], onTrigger: triggerWhale });
 
-  let fishBoost = 0;
+  let fishBoost = 0, fishPhase = 0;
   const shallowHit = new THREE.Mesh(new THREE.PlaneGeometry(34, 8.2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
   shallowHit.rotation.x = -Math.PI / 2; shallowHit.position.set(0, 0.16, -6.2); group.add(shallowHit);
   interactables.push({
@@ -203,6 +203,7 @@ export async function buildPlaySummer(H, core, { onBurst, audio, haptics }) {
     springAnim.step(dt);
     benchPivot.scale.set(1, 1 + Math.sin(t * 2.1) * 0.006, 1);
     fishBoost = Math.max(0, fishBoost - dt * 0.65);
+    fishPhase += dt * (1 + fishBoost * 0.72);
 
     if (conchHolding) {
       conchHoldT = Math.min(1, conchHoldT + dt * 2.2);
@@ -233,9 +234,9 @@ export async function buildPlaySummer(H, core, { onBurst, audio, haptics }) {
         }
       } else { whaleTimer = -1; whaleGroup.visible = false; foamRing.visible = false; for (const sp of splashDrops) sp.mesh.visible = false; }
     }
-    const fishArcH = 2.4 + fishBoost * 1.65;
+    const fishArcH = 2.4 + fishBoost * 1.45;
     for (const f of flyingFish) {
-      const u = ((t * (1 + fishBoost * 0.8) + f.ph) % f.per) / f.per; f.group.visible = u > 0.06 && u < 0.94;
+      const u = ((fishPhase + f.ph) % f.per) / f.per; f.group.visible = u > 0.06 && u < 0.94;
       f.group.position.set(f.x0 + f.dir * (u - 0.5) * 3.8, 0.45 + 4 * u * (1 - u) * fishArcH, f.z0 + (u - 0.5) * 2.0);
     }
   };

@@ -54,7 +54,8 @@ const H = createHarness({
 const haptics = createPlayHaptics();
 const audio = createPlayAudio();
 let flight = null, toybox = null, world = null, hints = null, paused = true, worldReady = false;
-let flightCamIdx = 0, flightGyroYaw = 0, flightGyroPitch = 0, lastExploreSeason = null;
+let flightCamIdx = 0, flightGyroYaw = 0, flightGyroPitch = 0;
+let hasFlownOnce = false, shownExploreWhisper = false, shownFlightInvite = false, winterVisitTimer = null;
 
 window.addEventListener('deviceorientation', (e) => {
   if (e.beta == null || e.gamma == null) return;
@@ -101,9 +102,13 @@ const ui = createPlayUI({
   onEnterToybox: () => {
     audio.unlock(); haptics.tap(); setPausedState(false);
     const curSeason = flight?.state.mode === 'finale' ? 'winter' : world.getSeasonAtX(camPosState.x);
-    lastExploreSeason = null;
+    clearTimeout(winterVisitTimer);
     flight?.setExternalMode('toybox');
     toybox?.enter(curSeason);
+    if (!shownExploreWhisper) {
+      shownExploreWhisper = true;
+      ui.setWhisper('轻触画中微动的小景 · 拖动转 3D 视角', { autoHideMs: 3800 });
+    }
   },
   onSelectSeason: (seasonId) => toybox?.jumpToSeason(seasonId),
   onToggleMute: () => { haptics.tap(); return audio.toggleMute(); },
@@ -118,26 +123,34 @@ world = await buildPlayWorld(H, {
   getFlightMode: () => flight?.state.mode || 'cover',
   onProgress: (ratio, label) => ui.setLoadProgress(ratio, label),
 });
+const maybeInviteFlight = () => {
+  if (hasFlownOnce || shownFlightInvite || flight?.state.mode !== 'toybox') return;
+  shownFlightInvite = true;
+  ui.showFlightInvite(9500);
+};
+
 hints = createPlayHints(H, world.interactables);
 flight = createFlightController(H, world, audio, ui, haptics, {
   onLaunch: () => {
+    hasFlownOnce = true;
+    clearTimeout(winterVisitTimer);
     const tip = ui.isTouch()
-      ? '上下轻滑控高 · 轻点桶滚加速 · 双指或右上可调 3D 视角'
-      : '上下拖动/W·S 控高 · 单击/空格桶滚 · 滚轮/右键/V 换 3D 视角';
-    ui.setWhisper(tip, { autoHideMs: 4800 });
+      ? '上下轻滑控高 · 轻点桶滚 · 右上可换 3D 视角'
+      : '拖动/W·S 控高 · 单击/空格桶滚 · 滚轮/右键/V 换视角';
+    ui.setWhisper(tip, { autoHideMs: 3800 });
   },
 });
 toybox = createToyboxController(H, world, audio, ui, haptics, {
   onSeasonChange: (sid) => {
-    if (sid !== lastExploreSeason) {
-      lastExploreSeason = sid;
-      ui.setWhisper(hints.getSeasonWhisper(sid));
+    if (sid === 'winter' && !hasFlownOnce && !shownFlightInvite) {
+      clearTimeout(winterVisitTimer);
+      winterVisitTimer = setTimeout(maybeInviteFlight, 2200);
     }
   },
   onDiscover: (hit) => {
     const msg = hints.markDiscovered(hit);
     if (msg) ui.showToast(msg);
-    if (lastExploreSeason) ui.setWhisper(hints.getSeasonWhisper(lastExploreSeason));
+    if (hints.getDiscoveredCount() >= 3) maybeInviteFlight();
   },
 });
 

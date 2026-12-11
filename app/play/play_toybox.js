@@ -20,6 +20,7 @@ export function createToyboxController(H, world, audio, ui, haptics, callbacks =
   let primaryId = null, downPos = [0, 0], lastPos = [0, 0], movedPx = 0, panDrag = false;
   let activeHoldItem = null;
   let lastTriggered = null, triggerCount = 0;
+  let lastNotifiedSeason = null;
   let glide = null; // C2 quintic smootherstep bookmark transition with seam zoom-out breath!
 
   const raycaster = new THREE.Raycaster();
@@ -27,6 +28,14 @@ export function createToyboxController(H, world, audio, ui, haptics, callbacks =
   const _proj = new THREE.Vector3();
 
   const isUiTarget = (el) => el && el.closest && el.closest('button, a, #cover-overlay, #finale-card, #toybox-dock, #pause-overlay, #top-bar');
+
+  const notifySeason = (sid) => {
+    ui.setSeason(sid);
+    if (sid !== lastNotifiedSeason) {
+      lastNotifiedSeason = sid;
+      callbacks.onSeasonChange?.(sid);
+    }
+  };
 
   const enter = (initialSeason = 'spring') => {
     active = true;
@@ -37,10 +46,9 @@ export function createToyboxController(H, world, audio, ui, haptics, callbacks =
     camDist = targetDist = 26.6;
     camYaw = targetYaw = 0;
     camPitch = targetPitch = 13.0;
-    pointers.clear(); primaryId = null; activeHoldItem = null;
+    pointers.clear(); primaryId = null; activeHoldItem = null; lastNotifiedSeason = null;
     ui.setMode('toybox');
-    ui.setSeason(initialSeason);
-    callbacks.onSeasonChange?.(initialSeason);
+    notifySeason(initialSeason);
   };
 
   const releaseHold = () => {
@@ -67,8 +75,7 @@ export function createToyboxController(H, world, audio, ui, haptics, callbacks =
       t: 0, dur: clamp(0.55 + (span / 156) * 0.32, 0.55, 0.85),
     };
     targetX = destX; targetZ = 0.70; targetDist = 26.6; targetYaw = 0; targetPitch = 13.0; velX = 0;
-    ui.setSeason(seasonId);
-    callbacks.onSeasonChange?.(seasonId);
+    notifySeason(seasonId);
     audio.unlock();
     audio.playFlap({ size: 0.52, up: true, gain: 0.28, seed: 300 + seasonId.length });
     haptics?.tap();
@@ -269,9 +276,7 @@ export function createToyboxController(H, world, audio, ui, haptics, callbacks =
     camDist += (targetDist - camDist) * (1 - Math.exp(-dt * 9.5));
     camYaw += (clamp(targetYaw + gyroYaw, -0.50, 0.50) - camYaw) * (1 - Math.exp(-dt * 9.0));
     camPitch += (clamp(targetPitch + gyroPitch, 7.5, 26.0) - camPitch) * (1 - Math.exp(-dt * 9.0));
-    const curSeason = world.getSeasonAtX(camX);
-    ui.setSeason(curSeason);
-    callbacks.onSeasonChange?.(curSeason);
+    notifySeason(world.getSeasonAtX(camX));
   };
 
   const getScreenPointOf = (id) => {

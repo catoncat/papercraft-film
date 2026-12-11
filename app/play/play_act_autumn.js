@@ -158,7 +158,7 @@ export async function buildPlayAutumn(H, core, { onBurst, audio, haptics }) {
     [-8.5, 11.2, 1.25, 0.8, true], [-2.5, 11.8, 1.32, 3.1, true], [3.2, 11.4, 1.28, 4.9, true],
   ].map(([lx, lz, sc, ph, isFg]) => {
     const m = imageCard(imgGinkgoLeaf, { height: sc, paper: H.paper, thickness: 0.03, rim: 0, contact: 0, tooth: 0.3, back: 'mirror', maxPx: 256 });
-    group.add(m); return { mesh: m, lx, lz, ph, isFg };
+    group.add(m); return { mesh: m, lx, lz, ph, phase: ph, isFg };
   });
 
   const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 4.5, seed: 308, wind: [0.65, 0.14] });
@@ -206,9 +206,10 @@ export async function buildPlayAutumn(H, core, { onBurst, audio, haptics }) {
     auPivot.scale.set(1, 1 + Math.sin(t * 2.1) * 0.006, 1);
     const swirl = bState.lift > 0.3 ? bState.lift * 0.35 : 0;
     for (const lf of auLeaves) {
-      const cyc = ((t * (lf.isFg ? 1.05 : 0.85 + swirl * 0.4) + lf.ph) % 7.5) / 7.5;
+      lf.phase += dt * (lf.isFg ? 1.05 : 0.85 + swirl * 0.45);
+      const cyc = (lf.phase % 7.5) / 7.5;
       if (lf.isFg) lf.mesh.position.set(-9.5 + cyc * 19.0, 5.0 - cyc * 4.0 + Math.sin(cyc * Math.PI * 2) * 0.35, lf.lz);
-      else lf.mesh.position.set(lf.lx + cyc * 6.0 + Math.sin(t * 3 + lf.ph) * swirl, 7.6 - cyc * 6.8 + Math.sin(cyc * Math.PI * 2) * 0.35, lf.lz);
+      else lf.mesh.position.set(lf.lx + cyc * 6.0 + Math.sin(t * 2.2 + lf.ph) * swirl, 7.6 - cyc * 6.8 + Math.sin(cyc * Math.PI * 2) * 0.35, lf.lz);
       lf.mesh.rotation.set(0.3 + cyc * 1.4, cyc * 2.1, Math.cos(t * 1.8 + lf.ph) * 0.4);
     }
   };
