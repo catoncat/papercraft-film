@@ -202,7 +202,8 @@ def encode_variant(h264_raw: Path, music_wav: Path, out_mp4: Path, tmp_dir: Path
 def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height: int = 1080,
                fps: int = 60, duration: float = 38.00, season: str = "all",
                proof_jpg: Path | None = None, *, ignore_local_cast: bool = False,
-               extra_query: dict[str, str] | None = None) -> dict:
+               extra_query: dict[str, str] | None = None,
+               entry: str = "journey.html", album: dict | None = None) -> dict:
     upload_state: dict = {}
     port, chunk_path, srv = start_chunk_server(FILM_DIR, upload_state, ignore_local_cast=ignore_local_cast)
     t_start = time.perf_counter()
@@ -223,13 +224,15 @@ def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height:
                 q_params = {"capture": "1", "size": f"{width}x{height}", "season": season}
                 if extra_query:
                     q_params.update(extra_query)
-                url = f"http://127.0.0.1:{port}/journey.html?{urlencode(q_params)}"
+                if album is not None:
+                    page.add_init_script("window.__filmAlbum = " + json.dumps(album))
+                url = f"http://127.0.0.1:{port}/{entry}?{urlencode(q_params)}"
                 page.goto(url, wait_until="domcontentloaded")
                 deadline = time.time() + 30.0
                 while time.time() < deadline:
                     if errs:
                         raise RuntimeError(f"Page errors during load: {errs}")
-                    if page.evaluate("() => Boolean(window.__papercraft?.ready && window.__fourSeasonsDebug)"):
+                    if page.evaluate("() => Boolean(window.__papercraft?.ready && (window.__papercraft.film || window.__fourSeasonsDebug))"):
                         break
                     page.wait_for_timeout(120)
                 else:
@@ -241,7 +244,7 @@ def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height:
                   wipe: !!document.getElementById('cotton-page-turn'),
                   safe: !!document.getElementById('papercraft-safe'),
                   hint: !!document.getElementById('hint'),
-                  duration: window.__fourSeasonsDebug.duration,
+                  duration: (window.__papercraft.film || window.__fourSeasonsDebug).duration,
                 })""")
                 assert not any([ui_check["hud"], ui_check["loader"], ui_check["wipe"], ui_check["safe"], ui_check["hint"]]), (
                     f"Unwanted UI element present: {ui_check}"
@@ -255,7 +258,7 @@ def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height:
                     enc_info = page.evaluate(
                         """async ({ W, H, fps, nFrames, uploadUrl, cal }) => {
                           await document.fonts.ready;
-                          const P = window.__papercraft, D = window.__fourSeasonsDebug;
+                          const P = window.__papercraft, D = P.film || window.__fourSeasonsDebug;
                           const glCanvas = document.querySelector('canvas');
                           const comp = new OffscreenCanvas(W, H);
                           const ctx = comp.getContext('2d', { alpha: false });
@@ -319,7 +322,7 @@ def render_mp4(targets: list[tuple[str, Path, dict]], width: int = 1920, height:
                             if (encErr) throw new Error(encErr);
                             if (i > 0) P.step(1 / fps, fps);
                             ctx.drawImage(glCanvas, 0, 0, W, H);
-                            D.drawOverlay2D(ctx, W, H);
+                            D.drawOverlay2D?.(ctx, W, H);
                             const vf = new VideoFrame(comp, { timestamp: Math.round((i + 1) * 1e6 / fps), duration: frameUs });
                             enc.encode(vf, opts((i % gop) === 0));
                             vf.close();

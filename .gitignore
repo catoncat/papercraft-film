@@ -20,3 +20,6 @@ context/identity/
 context/client/
 context/character_locked/
 context/outfit_locked/
+
+# Customer-specific offline pages and local film proofs
+exports/bear/
